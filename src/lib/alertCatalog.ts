@@ -2,7 +2,8 @@
 // Cribl.Cloud workspace can enable. Every query reads a built-in dataset —
 // cribl_metrics, or the Leader's cribl_internal_logs — and groups by worker
 // group, so nothing is tied to a particular group
-// (Cribl-managed and hybrid groups are covered alike). No recipient is shipped —
+// (Cribl-managed and hybrid groups are covered alike). The one exception is the
+// Search group, which every query leaves out — see withoutSearchGroup. No recipient is shipped —
 // whoever enables an alert chooses how it is delivered.
 
 import type { CriblNotification, NotificationEmailConf, SavedSearch } from '../api/types';
@@ -537,9 +538,27 @@ const HEALTH_CATALOG: AlertTemplate[] = [
   },
 ];
 
+// Cribl Search's own group. Its workers are Cribl-managed and come and go with
+// search load, so to a worker-node alert a routine scale-down looks like a node
+// that died. It is not a worker group anyone operates — no catalog alert covers it.
+const SEARCH_GROUP = 'default_search';
+
+/**
+ * `query` with the Search group filtered out right after its dataset line.
+ * `!=` keeps rows that carry no group at all, so nothing else changes.
+ */
+function withoutSearchGroup(query: string): string {
+  const [source, ...rest] = query.split('\n');
+  // The Leader's log names the group `group`; cribl_metrics names it `worker_group`.
+  const field = source.includes('cribl_internal_logs') ? 'group' : 'worker_group';
+  return [source, `| where ${field} != "${SEARCH_GROUP}"`, ...rest].join('\n');
+}
+
 /** Every alert the app ships, in display order (grouped by category). */
 export const ALERT_CATALOG: AlertTemplate[] = ALERT_CATEGORIES.flatMap((c) =>
-  [...CORE_CATALOG, ...HEALTH_CATALOG].filter((t) => t.category === c),
+  [...CORE_CATALOG, ...HEALTH_CATALOG]
+    .filter((t) => t.category === c)
+    .map((t) => ({ ...t, query: withoutSearchGroup(t.query) })),
 );
 
 const MESSAGE = `Date: {{timestamp}}
