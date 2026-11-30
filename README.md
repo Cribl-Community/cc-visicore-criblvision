@@ -94,8 +94,10 @@ are removed the next time the page loads.
   Groups, or `cribl_internal_logs`, the Leader's own log (used to spot nodes that keep
   reconnecting) — and notifies you with the matching rows. Only Cribl's own health data
   is read, never your events, and no extra data source has to be set up.
-- **Any worker group.** The queries group by `worker_group` and hard-code no group name,
-  so Cribl-managed and hybrid groups are covered alike.
+- **Any worker group.** The queries group by `worker_group` and are tied to no group of
+  yours, so Cribl-managed and hybrid groups are covered alike. The one group left out is
+  `default_search`: Cribl Search's own workers come and go with search load, which would
+  otherwise read as a node going down.
 - **Priorities.** The P1 / P2 / P3 label lives on the alert itself: the saved search is
   named `P1 - …`, and the notification and email subject start with `[P1]`, so the
   priority is visible in Cribl Search, in the notification, and in the inbox. Change it
