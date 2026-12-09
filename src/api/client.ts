@@ -4,6 +4,7 @@ import type {
   CollectionJob,
   CriblNotification,
   Group,
+  Health,
   IOStatus,
   JobError,
   LicenseUsageDay,
@@ -216,10 +217,12 @@ interface ConfigIOItem {
   status?: IOStatus['status'];
 }
 
-// The Source/Destination config endpoints (/system/inputs, /system/outputs) carry
-// the authoritative runtime health in each item's `status.health`. The
-// /system/status/* endpoints report "loaded" state and show everything Green, so
-// we deliberately use the config endpoints and drop disabled items (not running).
+// The Source/Destination config endpoints (/system/inputs, /system/outputs) list
+// what is configured in one group, with each item's status details. They are
+// read for one group at a time (an opened row, the alert picker); health for
+// the overview pages comes from getIOStatuses. The /system/status/* endpoints
+// report "loaded" state and show everything Green, so they aren't used.
+// Disabled items are dropped (not running).
 async function fetchConfigStatus(path: string): Promise<IOStatus[]> {
   const r = await apiGet<{ items: ConfigIOItem[] }>(path);
   return (r.items ?? [])
@@ -250,33 +253,86 @@ export interface IOStatuses {
 }
 
 /**
- * Source or Destination status across several groups, each tagged with its
- * group. One group failing doesn't sink the rest, but it is reported: an empty
- * list for a group must never be read as "nothing is unhealthy there".
+ * A metric names a Source or Destination "type:id", or "type:id:protocol" for
+ * a Source that listens on several (syslog reports udp and tcp separately).
+ * The config, and so the rest of the app, knows it by id alone.
+ */
+function splitMetricObject(raw: string): { type: string; id: string } {
+  const [type, id] = raw.split(':');
+  return id === undefined ? { type: '', id: raw } : { type, id };
+}
+
+// The worst health reported in the last minute, so a process that reports less
+// often than others can't be hidden; a recovered item turns Green within a minute.
+const HEALTH_WINDOW_SECONDS = 60;
+// Cribl reports health.inputs / health.outputs as 0 = Green, 1 = Yellow, 2 = Red.
+const HEALTH_BY_VALUE: Health[] = ['Green', 'Yellow', 'Red'];
+
+/**
+ * Source or Destination health across several groups, each tagged with its
+ * group, from one metrics query. Every running Source and Destination reports
+ * its health every few seconds, so this needs no per-group config call: each of
+ * those makes the leader start a config helper for the group, which on large
+ * deployments trips its rate limit. Disabled items don't run, so they don't
+ * appear. Where several worker processes report one item, the worst health
+ * wins. If the query fails, every group is reported failed: unknown, not healthy.
  */
 export async function getIOStatuses(kind: 'input' | 'output', groupIds: string[]): Promise<IOStatuses> {
-  const failed: string[] = [];
-  const all = await Promise.all(
+  if (IS_DEMO) {
+    const lists = await Promise.all(
+      groupIds.map(async (g) => tag(await (kind === 'input' ? getInputStatus(g) : getOutputStatus(g)), g)),
+    );
+    return { items: lists.flat(), failed: [] };
+  }
+  if (groupIds.length === 0) return { items: [], failed: [] };
+  let rows: MetricRow[];
+  try {
+    rows = await runQuery({
+      where: groupIds.map(whereForGroup).join(' || '),
+      aggregations: [`max("health.${kind}s").as("health")`],
+      splitBys: [kind, '__worker_group'],
+      timeWindowSeconds: -1,
+      earliestSeconds: HEALTH_WINDOW_SECONDS,
+    });
+  } catch {
+    return { items: [], failed: groupIds };
+  }
+  const worst = new Map<string, { item: IOStatusWithGroup; value: number }>();
+  for (const r of rows) {
+    const raw = typeof r[kind] === 'string' ? (r[kind] as string) : '';
+    // Only 0, 1 and 2 are health values; anything else (missing, blank) is skipped.
+    const value = typeof r.health === 'string' && r.health.trim() !== '' ? Number(r.health) : r.health;
+    if (!raw || typeof r.__worker_group !== 'string' || typeof value !== 'number' || !HEALTH_BY_VALUE[value]) continue;
+    const { type, id } = splitMetricObject(raw);
+    const key = `${r.__worker_group}::${id}`;
+    if ((worst.get(key)?.value ?? -1) >= value) continue;
+    worst.set(key, { item: { id, type, group: r.__worker_group, status: { health: HEALTH_BY_VALUE[value] } }, value });
+  }
+  return { items: [...worst.values()].map((w) => w.item), failed: [] };
+}
+
+// The alert picker needs every configured Source or Destination, including any
+// not reporting right now, so it reads the group's config. A group that fails
+// to load contributes nothing.
+async function getConfiguredIO(kind: 'input' | 'output', groupIds: string[]): Promise<IOStatusWithGroup[]> {
+  const lists = await Promise.all(
     groupIds.map((g) =>
       (kind === 'input' ? getInputStatus(g) : getOutputStatus(g))
         .then((items) => tag(items, g))
-        .catch(() => {
-          failed.push(g);
-          return [] as IOStatusWithGroup[];
-        }),
+        .catch(() => [] as IOStatusWithGroup[]),
     ),
   );
-  return { items: all.flat(), failed };
+  return lists.flat();
 }
 
-/** Source status across several groups, each tagged with its group. */
-export async function getInputStatuses(groupIds: string[]): Promise<IOStatusWithGroup[]> {
-  return (await getIOStatuses('input', groupIds)).items;
+/** Configured Sources across several groups, each tagged with its group. */
+export function getInputStatuses(groupIds: string[]): Promise<IOStatusWithGroup[]> {
+  return getConfiguredIO('input', groupIds);
 }
 
-/** Destination status across several groups, each tagged with its group. */
-export async function getOutputStatuses(groupIds: string[]): Promise<IOStatusWithGroup[]> {
-  return (await getIOStatuses('output', groupIds)).items;
+/** Configured Destinations across several groups, each tagged with its group. */
+export function getOutputStatuses(groupIds: string[]): Promise<IOStatusWithGroup[]> {
+  return getConfiguredIO('output', groupIds);
 }
 
 /** Throughput (events + bytes in/out) time series for a group or all groups. */
@@ -902,6 +958,8 @@ export interface TopItem {
   id: string;
   bytes: number;
   events: number;
+  /** Events dropped in the window (Destinations from getIOVolumes only). */
+  dropped?: number;
 }
 
 function whereForTop(group: string | 'all'): string {
@@ -948,7 +1006,11 @@ export async function getIOVolumes(
   const dir = kind === 'input' ? 'in' : 'out';
   const rows = await runQuery({
     where: whereForTop(group),
-    aggregations: [`sum("total.${dir}_bytes").as("bytes")`, `sum("total.${dir}_events").as("events")`],
+    aggregations: [
+      `sum("total.${dir}_bytes").as("bytes")`,
+      `sum("total.${dir}_events").as("events")`,
+      ...(kind === 'output' ? ['sum("total.dropped_events").as("dropped")'] : []),
+    ],
     splitBys: [kind, '__worker_group'],
     timeWindowSeconds: -1,
     earliestSeconds: rangeSeconds,
@@ -956,12 +1018,15 @@ export async function getIOVolumes(
   for (const r of rows) {
     const raw = typeof r[kind] === 'string' ? (r[kind] as string) : '';
     if (!raw) continue;
+    // Only the type is stripped: a three-part name ("subscription:id:sub") is its
+    // own row beside the item's total, so merging it would count events twice.
     const id = raw.includes(':') ? raw.slice(raw.indexOf(':') + 1) : raw;
     const grp = typeof r.__worker_group === 'string' ? r.__worker_group : '(unknown)';
     const key = `${grp}::${id}`;
-    const cur = out.get(key) ?? { id, bytes: 0, events: 0 };
+    const cur = out.get(key) ?? { id, bytes: 0, events: 0, dropped: 0 };
     cur.bytes += Number(r.bytes ?? 0);
     cur.events += Number(r.events ?? 0);
+    cur.dropped = (cur.dropped ?? 0) + Number(r.dropped ?? 0);
     out.set(key, cur);
   }
   return out;

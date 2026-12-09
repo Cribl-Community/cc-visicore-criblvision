@@ -51,7 +51,9 @@ export function summarizeGroups(
               ? 'Unknown'
               : src.Red + dst.Red + src.Yellow + dst.Yellow > 0
                 ? 'Yellow'
-                : 'Green';
+                : src.Unknown + dst.Unknown > 0
+                  ? 'Unknown'
+                  : 'Green';
       return { id: g.id, type: g.type, nodes, nodesDown, src, dst, status, ioFailed: failed.includes(g.id) };
     })
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.id.localeCompare(b.id));

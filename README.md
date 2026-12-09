@@ -50,6 +50,10 @@ selector (1h · 6h · 24h · 7d; new users start on 1h), and auto‑refresh (30 
 Summary tiles are clickable wherever a page can break the number down — for example
 **Unhealthy** or **Backpressured** on Destinations, **Failed** on Collectors, **Stalled
 Routes**, **Errors** on Notifications — and the Overview tiles open the page behind them.
+Source and Destination health and Destination **Dropped** counts (events dropped in the selected
+time range) come from Cribl's metrics, so the pages never read every group's config; an expanded row
+reads its own group's config once for its status details. Sources and Destinations that are disabled
+or not running report no metrics, so they aren't listed.
 Selections (group, range, stall threshold, $/GB rate, alert email recipient) persist in
 the app's scoped KV store (localStorage in demo mode).
 
