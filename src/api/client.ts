@@ -1624,6 +1624,47 @@ export async function runSearch(query: string, earliest: string): Promise<Search
   return { rows, total };
 }
 
+/** How many nodes report one Source or Destination as healthy, warning or failing. */
+export interface NodeHealthCounts {
+  healthy: number;
+  warning: number;
+  failing: number;
+}
+
+/** Nodes matching a Leader filter expression, counted on the Leader without listing them. */
+async function countNodes(filterExp: string): Promise<number> {
+  const res = await apiGet<{ items?: number[] }>(`/master/summary/workers?filterExp=${encodeURIComponent(filterExp)}`);
+  return res.items?.[0] ?? 0;
+}
+
+/**
+ * Live per-node health of one Source or Destination. Each node's heartbeat
+ * carries its own health per item in `lastMetrics`, keyed
+ * "health.outputs:output:<type>:<id>" (0 healthy, 1 warning, 2 failing), the
+ * same value the Edge Nodes page filters on. Three count calls, run only when
+ * a row is opened; all zero means no node reports the item.
+ */
+export async function getNodeHealthCounts(
+  kind: 'input' | 'output',
+  type: string,
+  id: string,
+  group: string,
+): Promise<NodeHealthCounts> {
+  if (IS_DEMO) {
+    await new Promise((r) => setTimeout(r, 400));
+    return { healthy: 37, warning: 2, failing: 1 };
+  }
+  const key = JSON.stringify(`health.${kind}s:${kind}:${type}:${id}`);
+  const base = `group===${JSON.stringify(group)} && !!lastMetrics && lastMetrics[${key}] !== undefined`;
+  const [total, warning, failing] = await Promise.all([
+    countNodes(base),
+    countNodes(`${base} && lastMetrics[${key}] === 1`),
+    countNodes(`${base} && lastMetrics[${key}] === 2`),
+  ]);
+  // The counts are separate requests, so a node changing state between them can't push healthy below zero.
+  return { healthy: Math.max(0, total - warning - failing), warning, failing };
+}
+
 /** Delete a saved search; Cribl removes its notifications with it. */
 export async function deleteSavedSearch(id: string): Promise<void> {
   if (IS_DEMO) {
