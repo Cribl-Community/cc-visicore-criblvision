@@ -4,9 +4,15 @@ import { useEffect, useState } from 'react';
 // this to reach zero, so a slow leader never gets a new round of requests
 // stacked on top of the round it is still answering.
 let pendingLoads = 0;
+let lastLoadFinishedAt = 0;
 
 export function loadsInProgress(): number {
   return pendingLoads;
+}
+
+/** When the most recent load finished, in ms since the epoch (0 before any has). */
+export function lastLoadFinished(): number {
+  return lastLoadFinishedAt;
 }
 
 /**
@@ -21,6 +27,7 @@ export function startLoad(): () => void {
     if (finished) return;
     finished = true;
     pendingLoads -= 1;
+    lastLoadFinishedAt = Date.now();
   };
 }
 
