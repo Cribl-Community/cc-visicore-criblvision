@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -8,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { getGroups } from '../api/client';
+import { loadsInProgress, startLoad } from '../hooks/useAsync';
 import { loadPrefs, savePrefs } from '../lib/prefs';
 import type { Group } from '../api/types';
 
@@ -50,6 +52,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [rangeId, setRangeId] = useState<string>('6h');
   const [tick, setTick] = useState(0);
   const [lastRefresh, setLastRefresh] = useState(() => Date.now());
+  const lastRefreshRef = useRef(lastRefresh);
+
+  const doRefresh = useCallback(() => {
+    lastRefreshRef.current = Date.now();
+    setTick((n) => n + 1);
+    setLastRefresh(lastRefreshRef.current);
+  }, []);
 
   // The group inventory reloads on every refresh, so a new group appears — and a
   // failed first load recovers — without reloading the page. A failed reload
@@ -57,6 +66,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const prefsRestored = useRef(false);
   useEffect(() => {
     let alive = true;
+    const done = startLoad();
     Promise.all([getGroups().catch(() => null), loadPrefs()])
       .then(([gs, prefs]) => {
         if (!alive || !gs) return;
@@ -73,19 +83,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setRangeId(prefs.rangeId);
         }
       })
-      .finally(() => alive && setGroupsLoading(false));
+      .finally(() => {
+        done();
+        if (alive) setGroupsLoading(false);
+      });
     return () => {
       alive = false;
+      done();
     };
   }, [tick]);
 
   useEffect(() => {
-    const t = setInterval(() => {
-      setTick((n) => n + 1);
-      setLastRefresh(Date.now());
-    }, REFRESH_MS);
-    return () => clearInterval(t);
-  }, []);
+    // Refresh once REFRESH_MS has passed, only while the tab is visible and no load is pending.
+    const maybeRefresh = () => {
+      if (!document.hidden && loadsInProgress() === 0 && Date.now() - lastRefreshRef.current >= REFRESH_MS) {
+        doRefresh();
+      }
+    };
+    const t = setInterval(maybeRefresh, 1000);
+    document.addEventListener('visibilitychange', maybeRefresh);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', maybeRefresh);
+    };
+  }, [doRefresh]);
 
   const range = useMemo(
     () => TIME_RANGES.find((r) => r.id === rangeId) ?? TIME_RANGES[1],
@@ -107,13 +128,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         savePrefs({ rangeId: id });
       },
       tick,
-      refresh: () => {
-        setTick((n) => n + 1);
-        setLastRefresh(Date.now());
-      },
+      refresh: doRefresh,
       lastRefresh,
     }),
-    [groups, groupsLoading, group, range, tick, lastRefresh],
+    [groups, groupsLoading, group, range, tick, lastRefresh, doRefresh],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
