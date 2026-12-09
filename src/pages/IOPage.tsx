@@ -11,12 +11,48 @@ import {
   type OutputPQStat,
 } from '../api/client';
 import type { SystemMessage } from '../api/types';
-import { getIOLogs, getWorkers } from '../api/client';
+import { getIOLogs, getInputStatus, getOutputStatus, getWorkers } from '../api/client';
 import { Card, StatTile, Loading, ErrorBanner, HealthBadge } from '../components/ui';
 import { GroupHealthList } from '../components/FleetMap';
 import { nodeHealthy } from '../lib/fleet';
 import { countHealth, normHealth } from '../lib/metrics';
 import { formatBytes, formatCount, formatTime, timeAgo } from '../lib/format';
+
+/**
+ * Last update, numeric status metrics and any status message for one Source or
+ * Destination, read from its group's config. Loaded once when the row is opened:
+ * a config read makes the leader start a helper for the group, so it never rides
+ * the auto-refresh.
+ */
+function StatusDetail({ kind, id, group }: { kind: 'input' | 'output'; id: string; group: string }) {
+  const item = useAsync(
+    async () =>
+      (await (kind === 'input' ? getInputStatus(group) : getOutputStatus(group))).find((i) => i.id === id) ?? null,
+    [kind, id, group],
+  );
+  if (item.loading && !item.data) return <div className="muted">Reading status detail…</div>;
+  if (item.error) return <div className="muted">Could not read status detail: {item.error}</div>;
+  const status = item.data?.status;
+  const metrics = Object.entries(status?.metrics ?? {}).filter(([, v]) => typeof v === 'number');
+  const message = (status as { message?: string } | undefined)?.message;
+  return (
+    <>
+      <div className="detail-grid">
+        <div>
+          <div className="dk">Last update</div>
+          <div className="dv">{status?.timestamp ? formatTime(status.timestamp) : '—'}</div>
+        </div>
+        {metrics.map(([k, v]) => (
+          <div key={k}>
+            <div className="dk">{k}</div>
+            <div className="dv">{/byte/i.test(k) ? formatBytes(v) : v.toLocaleString()}</div>
+          </div>
+        ))}
+      </div>
+      {message && <pre className="detail-pre">{message}</pre>}
+    </>
+  );
+}
 
 const IO_LOG_RANGE_SEC = 3600;
 const IO_LOG_ROWS = 6;
@@ -99,9 +135,6 @@ interface Row {
   /** 2 = backpressure engaged now, 1 = engaged earlier in window, 0 = none. */
   bpState: number;
   pq?: OutputPQStat;
-  metrics: Record<string, number>;
-  timestamp?: number;
-  message?: string;
 }
 
 type SortKey = 'id' | 'group' | 'type' | 'health' | 'bytes' | 'events' | 'dropped' | 'pqBytes' | 'bpState';
@@ -175,13 +208,10 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
         health: s.status?.health,
         bytes: v?.bytes ?? 0,
         events: v?.events ?? 0,
-        dropped: Number(s.status?.metrics?.numDropped ?? 0),
+        dropped: v?.dropped ?? 0,
         pqBytes: pq?.pqBytes ?? 0,
         bpState: pq?.backpressureNow ? 2 : pq && pq.backpressureBuckets > 0 ? 1 : 0,
         pq,
-        metrics: s.status?.metrics ?? {},
-        timestamp: s.status?.timestamp,
-        message: (s.status as { message?: string })?.message,
       };
     });
     return list;
@@ -279,9 +309,9 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
 
       {failedGroups.length > 0 && (
         <ErrorBanner
-          message={`Could not load ${isSource ? 'sources' : 'destinations'} for ${failedGroups.join(', ')} — ${
+          message={`Could not load ${isSource ? 'source' : 'destination'} health for ${failedGroups.join(', ')} — ${
             failedGroups.length === 1 ? 'that group is' : 'those groups are'
-          } missing below, not healthy.`}
+          } unknown or missing below, not healthy.`}
         />
       )}
 
@@ -357,9 +387,6 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
                   {shown.map((r) => {
                     const rowKey = `${r.group}:${r.id}`;
                     const isOpen = open.has(rowKey);
-                    const metricEntries = Object.entries(r.metrics).filter(
-                      ([, v]) => typeof v === 'number',
-                    );
                     return (
                       <Fragment key={rowKey}>
                         <tr className="row-expandable" onClick={() => toggle(rowKey)}>
@@ -413,12 +440,6 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
                                   <div className="dk">Type</div>
                                   <div className="dv">{r.type}</div>
                                 </div>
-                                <div>
-                                  <div className="dk">Last update</div>
-                                  <div className="dv">
-                                    {r.timestamp ? formatTime(r.timestamp) : '—'}
-                                  </div>
-                                </div>
                                                 {r.pq && (
                                   <>
                                     <div>
@@ -433,23 +454,13 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
                                     </div>
                                   </>
                                 )}
-                                {metricEntries.map(([k, v]) => (
-                                  <div key={k}>
-                                    <div className="dk">{k}</div>
-                                    <div className="dv">
-                                      {/byte/i.test(k)
-                                        ? formatBytes(v)
-                                        : v.toLocaleString()}
-                                    </div>
-                                  </div>
-                                ))}
                               </div>
                               {(() => {
                                 const related = normHealth(r.health) === 'Green' ? [] : relatedMessages(r.id, r.group);
                                 const showWhy = normHealth(r.health) !== 'Green';
                                 return (
                                   <div style={{ padding: '0 16px 14px 34px' }}>
-                                    {r.message && <pre className="detail-pre">{r.message}</pre>}
+                                    <StatusDetail kind={isSource ? 'input' : 'output'} id={r.id} group={r.group} />
                                     {showWhy && (
                                       <>
                                         <div className="section-title" style={{ margin: '2px 0 8px' }}>

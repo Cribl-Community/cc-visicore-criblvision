@@ -5,6 +5,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { limitedFetch } from '../api/limiter';
+
 export interface Prefs {
   /** Selected worker group ('all' or a group id). */
   group?: string;
@@ -50,7 +52,7 @@ export function loadPrefs(): Promise<Prefs> {
         if (!API_URL) {
           cache = sanitize(JSON.parse(localStorage.getItem(LS_KEY) ?? '{}'));
         } else {
-          const res = await fetch(KV_URL, { headers: { accept: 'application/json' } });
+          const res = await limitedFetch(KV_URL, { headers: { accept: 'application/json' } });
           if (res.ok) {
             const body: unknown = await res.json();
             // KV entries may come back either raw or wrapped as { value: ... }.

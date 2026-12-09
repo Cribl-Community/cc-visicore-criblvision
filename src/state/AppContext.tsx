@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { getGroups } from '../api/client';
-import { loadsInProgress, startLoad } from '../hooks/useAsync';
+import { lastLoadFinished, loadsInProgress, startLoad } from '../hooks/useAsync';
 import { loadPrefs, savePrefs } from '../lib/prefs';
 import type { Group } from '../api/types';
 
@@ -26,6 +26,10 @@ export const TIME_RANGES: TimeRange[] = [
   { id: '24h', label: 'Last 24 hours', rangeSeconds: 86400, bucketSeconds: 900 },
   { id: '7d', label: 'Last 7 days', rangeSeconds: 604800, bucketSeconds: 3600 },
 ];
+
+// New users start on the shortest range: it's the quickest to load on large
+// deployments. A range the user picked before is restored from their preferences.
+const DEFAULT_RANGE = TIME_RANGES[0];
 
 const REFRESH_MS = 30000;
 // How often to ask "is a refresh due?" Checking every second means the next
@@ -52,7 +56,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupsLoading, setGroupsLoading] = useState(true);
   const [group, setGroup] = useState<string>('all');
-  const [rangeId, setRangeId] = useState<string>('6h');
+  const [rangeId, setRangeId] = useState<string>(DEFAULT_RANGE.id);
   const [tick, setTick] = useState(0);
   const [lastRefresh, setLastRefresh] = useState(() => Date.now());
   // The refresh timer reads this ref, so it always sees the latest time without restarting.
@@ -98,10 +102,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [tick]);
 
   useEffect(() => {
-    // A refresh is due once REFRESH_MS has passed, but only runs while someone can
-    // see the tab and the previous round of loads has finished.
+    // The next refresh is due REFRESH_MS after the last refresh started or the last
+    // load finished, whichever is later, so even a slow page gets a quiet gap between
+    // rounds. It only runs while someone can see the tab and nothing is loading.
     const refreshIfDue = () => {
-      const due = Date.now() - lastRefreshRef.current >= REFRESH_MS;
+      const quietSince = Math.max(lastRefreshRef.current, lastLoadFinished());
+      const due = Date.now() - quietSince >= REFRESH_MS;
       if (due && !document.hidden && loadsInProgress() === 0) refreshNow();
     };
     const timer = setInterval(refreshIfDue, REFRESH_CHECK_MS);
@@ -113,7 +119,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [refreshNow]);
 
   const range = useMemo(
-    () => TIME_RANGES.find((r) => r.id === rangeId) ?? TIME_RANGES[1],
+    () => TIME_RANGES.find((r) => r.id === rangeId) ?? DEFAULT_RANGE,
     [rangeId],
   );
 
