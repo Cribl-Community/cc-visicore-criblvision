@@ -4,7 +4,6 @@ import type {
   CollectionJob,
   CriblNotification,
   Group,
-  Health,
   IOStatus,
   JobError,
   LicenseUsageDay,
@@ -103,7 +102,7 @@ async function api(method: string, path: string, body?: unknown): Promise<Respon
   return res;
 }
 
-async function apiGet<T>(path: string): Promise<T> {
+export async function apiGet<T>(path: string): Promise<T> {
   return (await api('GET', path)).json() as Promise<T>;
 }
 
@@ -159,12 +158,12 @@ export interface MetricQuery {
   earliestSeconds: number;
 }
 
-function whereForGroup(group: string | 'all'): string {
+export function whereForGroup(group: string | 'all'): string {
   if (group === 'all') return '((__dist_mode=="worker") || (__dist_mode=="managed-edge"))';
   return `(__worker_group=="${group}")`;
 }
 
-async function runQuery(q: MetricQuery): Promise<MetricRow[]> {
+export async function runQuery(q: MetricQuery): Promise<MetricRow[]> {
   const body: Record<string, unknown> = {
     where: q.where,
     aggs: {
@@ -242,73 +241,8 @@ export async function getOutputStatus(group: string): Promise<IOStatus[]> {
 
 export type IOStatusWithGroup = IOStatus & { group: string };
 
-function tag(items: IOStatus[], group: string): IOStatusWithGroup[] {
+export function tag(items: IOStatus[], group: string): IOStatusWithGroup[] {
   return items.map((i) => ({ ...i, group }));
-}
-
-export interface IOStatuses {
-  items: IOStatusWithGroup[];
-  /** Groups whose status request failed — their health is unknown, not good. */
-  failed: string[];
-}
-
-/**
- * A metric names a Source or Destination "type:id", or "type:id:protocol" for
- * a Source that listens on several (syslog reports udp and tcp separately).
- * The config, and so the rest of the app, knows it by id alone.
- */
-function splitMetricObject(raw: string): { type: string; id: string } {
-  const [type, id] = raw.split(':');
-  return id === undefined ? { type: '', id: raw } : { type, id };
-}
-
-// The worst health reported in the last minute, so a process that reports less
-// often than others can't be hidden; a recovered item turns Green within a minute.
-const HEALTH_WINDOW_SECONDS = 60;
-// Cribl reports health.inputs / health.outputs as 0 = Green, 1 = Yellow, 2 = Red.
-const HEALTH_BY_VALUE: Health[] = ['Green', 'Yellow', 'Red'];
-
-/**
- * Source or Destination health across several groups, each tagged with its
- * group, from one metrics query. Every running Source and Destination reports
- * its health every few seconds, so this needs no per-group config call: each of
- * those makes the leader start a config helper for the group, which on large
- * deployments trips its rate limit. Disabled items don't run, so they don't
- * appear. Where several worker processes report one item, the worst health
- * wins. If the query fails, every group is reported failed: unknown, not healthy.
- */
-export async function getIOStatuses(kind: 'input' | 'output', groupIds: string[]): Promise<IOStatuses> {
-  if (IS_DEMO) {
-    const lists = await Promise.all(
-      groupIds.map(async (g) => tag(await (kind === 'input' ? getInputStatus(g) : getOutputStatus(g)), g)),
-    );
-    return { items: lists.flat(), failed: [] };
-  }
-  if (groupIds.length === 0) return { items: [], failed: [] };
-  let rows: MetricRow[];
-  try {
-    rows = await runQuery({
-      where: groupIds.map(whereForGroup).join(' || '),
-      aggregations: [`max("health.${kind}s").as("health")`],
-      splitBys: [kind, '__worker_group'],
-      timeWindowSeconds: -1,
-      earliestSeconds: HEALTH_WINDOW_SECONDS,
-    });
-  } catch {
-    return { items: [], failed: groupIds };
-  }
-  const worst = new Map<string, { item: IOStatusWithGroup; value: number }>();
-  for (const r of rows) {
-    const raw = typeof r[kind] === 'string' ? (r[kind] as string) : '';
-    // Only 0, 1 and 2 are health values; anything else (missing, blank) is skipped.
-    const value = typeof r.health === 'string' && r.health.trim() !== '' ? Number(r.health) : r.health;
-    if (!raw || typeof r.__worker_group !== 'string' || typeof value !== 'number' || !HEALTH_BY_VALUE[value]) continue;
-    const { type, id } = splitMetricObject(raw);
-    const key = `${r.__worker_group}::${id}`;
-    if ((worst.get(key)?.value ?? -1) >= value) continue;
-    worst.set(key, { item: { id, type, group: r.__worker_group, status: { health: HEALTH_BY_VALUE[value] } }, value });
-  }
-  return { items: [...worst.values()].map((w) => w.item), failed: [] };
 }
 
 // The alert picker needs every configured Source or Destination, including any
