@@ -116,7 +116,7 @@ export function Overview() {
           accent={
             errCount > 0 || srcHealth.Red + dstHealth.Red > 0
               ? 'var(--critical)'
-              : warnCount > 0
+              : warnCount > 0 || failedGroups.length > 0
                 ? 'var(--warning)'
                 : 'var(--good)'
           }
