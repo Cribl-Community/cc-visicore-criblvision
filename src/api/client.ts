@@ -87,7 +87,10 @@ const IN_OUT_AGGS = [
 // Low-level transport
 // ---------------------------------------------------------------------------
 
-/** Single entry point for API calls: shared limiter (concurrency cap + retry) then the usual error. */
+/**
+ * The one place the app calls the Cribl API: sends JSON, goes through the shared
+ * limiter, and turns any non-2xx answer into an error that names the call.
+ */
 async function api(method: string, path: string, body?: unknown): Promise<Response> {
   const init: RequestInit = { method, headers: { accept: 'application/json' } };
   if (body !== undefined) {
