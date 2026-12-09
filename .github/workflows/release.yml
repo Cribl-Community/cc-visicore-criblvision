@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'v*'
+  # Started by tag-release.yml for each new version merged to main.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,6 +16,8 @@ concurrency:
 
 jobs:
   release:
+    # Only a v* tag is a release; a dispatch from a branch does nothing.
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +30,9 @@ jobs:
 
       - run: npm ci
       - run: npm run lint
-      - run: npm run package -- --version "$(echo ${GITHUB_REF_NAME#v} | sed s/-staging$//)"
+      - run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          npm run package -- --version "${VERSION%-staging}"
 
       # Materialize the Cribl pack layout (static/ + default/) on the release tag
       # so Cribl "Import from Git" (a git clone) serves the built app. Also move a
@@ -42,8 +48,14 @@ jobs:
             git tag -f "${GITHUB_REF_NAME}"
             git push origin "${GITHUB_REF_NAME}" --force
           fi
-          git tag -f latest "${GITHUB_REF_NAME}"
-          git push origin latest --force
+          # `latest` points at the newest non-staging release. The lease makes the
+          # push fail if a newer release moved `latest` meanwhile.
+          LATEST_NOW=$(git ls-remote origin refs/tags/latest | cut -f1)
+          NEWEST=$(git ls-remote --tags --refs origin 'refs/tags/v*' | sed 's|.*refs/tags/||' | grep -v -- '-staging$' | sort -V | tail -1)
+          if [ "$NEWEST" = "${GITHUB_REF_NAME}" ]; then
+            git tag -f latest "${GITHUB_REF_NAME}"
+            git push origin latest --force-with-lease="refs/tags/latest:${LATEST_NOW}"
+          fi
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -53,9 +65,9 @@ jobs:
           fail_on_unmatched_files: true
 
       # Publish the pack to the Cribl Packs Dispensary (marketplace). Uses the
-      # Cribl-Community org-level vars/secrets, same as cc-nexus.
+      # Cribl-Community org-level vars/secrets, same as cc-nexus, so forks skip it.
       - name: Upload pack to Packs Dispensary (staging)
-        if: contains(github.ref_name, '-staging')
+        if: github.repository_owner == 'Cribl-Community' && contains(github.ref_name, '-staging')
         run: |
           TGZ_FILE=$(find build -name '*.tgz' | head -1)
           if [ -z "$TGZ_FILE" ]; then echo "ERROR: No .tgz found in build/"; exit 1; fi
@@ -64,7 +76,7 @@ jobs:
             --form "file=@${TGZ_FILE}"
 
       - name: Upload pack to Packs Dispensary (prod)
-        if: ${{ !contains(github.ref_name, '-staging') }}
+        if: github.repository_owner == 'Cribl-Community' && !contains(github.ref_name, '-staging')
         run: |
           TGZ_FILE=$(find build -name '*.tgz' | head -1)
           if [ -z "$TGZ_FILE" ]; then echo "ERROR: No .tgz found in build/"; exit 1; fi
