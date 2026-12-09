@@ -45,7 +45,7 @@ run no Search executions and there is no external backend.
 | **Data Value** | Ingest vs delivery ROI: reduction %, estimated savings at your $/GB, monthly/annual projections, 45‑day daily trend, and **License Headroom** — daily ingest trended against the licensed quota with a days‑to‑quota projection |
 
 A global **group** selector (all groups / any stream group / edge fleet), a **time‑range**
-selector (1h · 6h · 24h · 7d; new users start on 1h), and 30‑second auto‑refresh apply across every page
+selector (1h · 6h · 24h · 7d; new users start on 1h), and auto‑refresh (30 seconds after the page goes idle; a hidden tab waits until it's shown again) apply across every page
 (Data Value always shows its billing days; Route Health looks back at least 2 hours).
 Summary tiles are clickable wherever a page can break the number down — for example
 **Unhealthy** or **Backpressured** on Destinations, **Failed** on Collectors, **Stalled

@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { getGroups } from '../api/client';
-import { loadsInProgress, startLoad } from '../hooks/useAsync';
+import { lastLoadFinished, loadsInProgress, startLoad } from '../hooks/useAsync';
 import { loadPrefs, savePrefs } from '../lib/prefs';
 import type { Group } from '../api/types';
 
@@ -102,10 +102,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [tick]);
 
   useEffect(() => {
-    // A refresh is due once REFRESH_MS has passed, but only runs while someone can
-    // see the tab and the previous round of loads has finished.
+    // The next refresh is due REFRESH_MS after the last refresh started or the last
+    // load finished, whichever is later, so even a slow page gets a quiet gap between
+    // rounds. It only runs while someone can see the tab and nothing is loading.
     const refreshIfDue = () => {
-      const due = Date.now() - lastRefreshRef.current >= REFRESH_MS;
+      const quietSince = Math.max(lastRefreshRef.current, lastLoadFinished());
+      const due = Date.now() - quietSince >= REFRESH_MS;
       if (due && !document.hidden && loadsInProgress() === 0) refreshNow();
     };
     const timer = setInterval(refreshIfDue, REFRESH_CHECK_MS);
