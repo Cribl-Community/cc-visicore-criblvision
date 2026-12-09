@@ -145,8 +145,8 @@ alert catalog's scheduled searches):
 - `GET /system/info`, `/system/licenses/usage`, `/system/licenses` — leader vitals, daily usage & quota
 - App‑scoped KV store (`/kvstore/vision/prefs`) — persisted UI preferences
 
-At most ten API calls run at once. If the leader answers `429 Too Many Requests`, every
-call waits for its `Retry-After` before retrying, so large deployments don't get throttled.
+At most ten API calls run at once. If the leader answers `429 Too Many Requests`, no new
+call starts until its `Retry-After` has passed, and the call that got it retries (up to three times).
 
 When run standalone (`npm run dev`, no Cribl host) it falls back to captured demo
 fixtures in `public/fixtures.json`, so the full UI is viewable without a live leader — a
