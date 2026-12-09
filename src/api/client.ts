@@ -4,7 +4,6 @@ import type {
   CollectionJob,
   CriblNotification,
   Group,
-  Health,
   IOStatus,
   JobError,
   LicenseUsageDay,
@@ -103,7 +102,7 @@ async function api(method: string, path: string, body?: unknown): Promise<Respon
   return res;
 }
 
-async function apiGet<T>(path: string): Promise<T> {
+export async function apiGet<T>(path: string): Promise<T> {
   return (await api('GET', path)).json() as Promise<T>;
 }
 
@@ -159,12 +158,12 @@ export interface MetricQuery {
   earliestSeconds: number;
 }
 
-function whereForGroup(group: string | 'all'): string {
+export function whereForGroup(group: string | 'all'): string {
   if (group === 'all') return '((__dist_mode=="worker") || (__dist_mode=="managed-edge"))';
   return `(__worker_group=="${group}")`;
 }
 
-async function runQuery(q: MetricQuery): Promise<MetricRow[]> {
+export async function runQuery(q: MetricQuery): Promise<MetricRow[]> {
   const body: Record<string, unknown> = {
     where: q.where,
     aggs: {
@@ -242,73 +241,8 @@ export async function getOutputStatus(group: string): Promise<IOStatus[]> {
 
 export type IOStatusWithGroup = IOStatus & { group: string };
 
-function tag(items: IOStatus[], group: string): IOStatusWithGroup[] {
+export function tag(items: IOStatus[], group: string): IOStatusWithGroup[] {
   return items.map((i) => ({ ...i, group }));
-}
-
-export interface IOStatuses {
-  items: IOStatusWithGroup[];
-  /** Groups whose status request failed — their health is unknown, not good. */
-  failed: string[];
-}
-
-/**
- * A metric names a Source or Destination "type:id", or "type:id:protocol" for
- * a Source that listens on several (syslog reports udp and tcp separately).
- * The config, and so the rest of the app, knows it by id alone.
- */
-function splitMetricObject(raw: string): { type: string; id: string } {
-  const [type, id] = raw.split(':');
-  return id === undefined ? { type: '', id: raw } : { type, id };
-}
-
-// The worst health reported in the last minute, so a process that reports less
-// often than others can't be hidden; a recovered item turns Green within a minute.
-const HEALTH_WINDOW_SECONDS = 60;
-// Cribl reports health.inputs / health.outputs as 0 = Green, 1 = Yellow, 2 = Red.
-const HEALTH_BY_VALUE: Health[] = ['Green', 'Yellow', 'Red'];
-
-/**
- * Source or Destination health across several groups, each tagged with its
- * group, from one metrics query. Every running Source and Destination reports
- * its health every few seconds, so this needs no per-group config call: each of
- * those makes the leader start a config helper for the group, which on large
- * deployments trips its rate limit. Disabled items don't run, so they don't
- * appear. Where several worker processes report one item, the worst health
- * wins. If the query fails, every group is reported failed: unknown, not healthy.
- */
-export async function getIOStatuses(kind: 'input' | 'output', groupIds: string[]): Promise<IOStatuses> {
-  if (IS_DEMO) {
-    const lists = await Promise.all(
-      groupIds.map(async (g) => tag(await (kind === 'input' ? getInputStatus(g) : getOutputStatus(g)), g)),
-    );
-    return { items: lists.flat(), failed: [] };
-  }
-  if (groupIds.length === 0) return { items: [], failed: [] };
-  let rows: MetricRow[];
-  try {
-    rows = await runQuery({
-      where: groupIds.map(whereForGroup).join(' || '),
-      aggregations: [`max("health.${kind}s").as("health")`],
-      splitBys: [kind, '__worker_group'],
-      timeWindowSeconds: -1,
-      earliestSeconds: HEALTH_WINDOW_SECONDS,
-    });
-  } catch {
-    return { items: [], failed: groupIds };
-  }
-  const worst = new Map<string, { item: IOStatusWithGroup; value: number }>();
-  for (const r of rows) {
-    const raw = typeof r[kind] === 'string' ? (r[kind] as string) : '';
-    // Only 0, 1 and 2 are health values; anything else (missing, blank) is skipped.
-    const value = typeof r.health === 'string' && r.health.trim() !== '' ? Number(r.health) : r.health;
-    if (!raw || typeof r.__worker_group !== 'string' || typeof value !== 'number' || !HEALTH_BY_VALUE[value]) continue;
-    const { type, id } = splitMetricObject(raw);
-    const key = `${r.__worker_group}::${id}`;
-    if ((worst.get(key)?.value ?? -1) >= value) continue;
-    worst.set(key, { item: { id, type, group: r.__worker_group, status: { health: HEALTH_BY_VALUE[value] } }, value });
-  }
-  return { items: [...worst.values()].map((w) => w.item), failed: [] };
 }
 
 // The alert picker needs every configured Source or Destination, including any
@@ -1622,47 +1556,6 @@ export async function runSearch(query: string, earliest: string): Promise<Search
   const rows = lines.map((l) => JSON.parse(l) as Record<string, unknown>);
   const total = (JSON.parse(header ?? '{}') as { totalEventCount?: number }).totalEventCount ?? rows.length;
   return { rows, total };
-}
-
-/** How many nodes report one Source or Destination as healthy, warning or failing. */
-export interface NodeHealthCounts {
-  healthy: number;
-  warning: number;
-  failing: number;
-}
-
-/** Nodes matching a Leader filter expression, counted on the Leader without listing them. */
-async function countNodes(filterExp: string): Promise<number> {
-  const res = await apiGet<{ items?: number[] }>(`/master/summary/workers?filterExp=${encodeURIComponent(filterExp)}`);
-  return res.items?.[0] ?? 0;
-}
-
-/**
- * Live per-node health of one Source or Destination. Each node's heartbeat
- * carries its own health per item in `lastMetrics`, keyed
- * "health.outputs:output:<type>:<id>" (0 healthy, 1 warning, 2 failing), the
- * same value the Edge Nodes page filters on. Three count calls, run only when
- * a row is opened; all zero means no node reports the item.
- */
-export async function getNodeHealthCounts(
-  kind: 'input' | 'output',
-  type: string,
-  id: string,
-  group: string,
-): Promise<NodeHealthCounts> {
-  if (IS_DEMO) {
-    await new Promise((r) => setTimeout(r, 400));
-    return { healthy: 37, warning: 2, failing: 1 };
-  }
-  const key = JSON.stringify(`health.${kind}s:${kind}:${type}:${id}`);
-  const base = `group===${JSON.stringify(group)} && !!lastMetrics && lastMetrics[${key}] !== undefined`;
-  const [total, warning, failing] = await Promise.all([
-    countNodes(base),
-    countNodes(`${base} && lastMetrics[${key}] === 1`),
-    countNodes(`${base} && lastMetrics[${key}] === 2`),
-  ]);
-  // The counts are separate requests, so a node changing state between them can't push healthy below zero.
-  return { healthy: Math.max(0, total - warning - failing), warning, failing };
 }
 
 /** Delete a saved search; Cribl removes its notifications with it. */

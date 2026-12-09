@@ -4,13 +4,13 @@ import { useApp, useGroupIds } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
 import {
   getThroughputSeries,
-  getIOStatuses,
   getTopInputs,
   getTopOutputs,
   getTopRoutes,
   getWorkers,
   getMessages,
 } from '../api/client';
+import { getIOStatuses } from '../api/health';
 import { Card, StatTile, BarList, Loading, ErrorBanner, HealthBadge, Meter } from '../components/ui';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { HealthDonut } from '../components/charts/HealthDonut';

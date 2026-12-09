@@ -2,7 +2,6 @@ import { Fragment, useMemo, useState } from 'react';
 import { useApp, useGroupIds } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
 import {
-  getIOStatuses,
   getIOVolumes,
   getMessages,
   getOutputPQStats,
@@ -10,8 +9,9 @@ import {
   streamLink,
   type OutputPQStat,
 } from '../api/client';
+import { getIOStatuses, getNodeHealthCounts } from '../api/health';
 import type { SystemMessage } from '../api/types';
-import { getIOLogs, getInputStatus, getNodeHealthCounts, getOutputStatus, getWorkers } from '../api/client';
+import { getIOLogs, getInputStatus, getOutputStatus, getWorkers } from '../api/client';
 import { Card, StatTile, Loading, ErrorBanner, HealthBadge } from '../components/ui';
 import { GroupHealthList } from '../components/FleetMap';
 import { nodeHealthy } from '../lib/fleet';
