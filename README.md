@@ -35,7 +35,7 @@ run no Search executions and there is no external backend.
 | **Persistent Queue Analytics** | Engaged persistent queues, total queue size, what is backpressured right now, queue size by Source / Destination over time, and the persistent-queue log lines |
 | **Route/Pipeline Reductions** | Bytes and events in vs out — and how much each **route or pipeline** removes — with I/O over time and a per-route / per-pipeline breakdown; pick one from the dropdown or by typing its name |
 | **Sources** | Every Source with live health, type, volume in, events, **persistent-queue depth, and backpressure state** — searchable, filterable by health, sortable, expandable to status detail + related error notifications + a deep link into Cribl Stream — plus a **health-by-worker-group** breakdown (groups with no connected nodes are flagged) and, in each row's drill-in, the **node log lines** that say why it is unhealthy |
-| **Routes** | **Route Health**: routes that reported data in the window but have gone silent past a configurable stall threshold — stalled-first sorting, silent-for durations, and a deep link to the group's routing table |
+| **Routes** | **Route Health**: routes that reported data in the window (at least the last 2 hours) but have gone silent past a configurable stall threshold (default 1 hour) — stalled-first sorting, silent-for durations, and a deep link to the group's routing table |
 | **Pipelines** | Per-pipeline events in/out, **dropped counts, drop %, and processing errors**, with a Top Droppers panel — spot the pipeline silently eating your events |
 | **Destinations** | Every Destination with health, volume out, **dropped** counts, **persistent-queue depth, and backpressure state** (engaged now / earlier in window) — expandable to status detail + related errors + a deep link into Cribl Stream — with the same **health-by-worker-group** breakdown and **node log lines** as Sources |
 | **Collectors** | Collection & scheduled job runs across groups — state, **failed-task counts**, cron schedules, events/bytes collected, filterable to failures and in-flight runs, **expandable to the actual task errors** (message + stack trace) |
@@ -45,7 +45,8 @@ run no Search executions and there is no external backend.
 | **Data Value** | Ingest vs delivery ROI: reduction %, estimated savings at your $/GB, monthly/annual projections, 45‑day daily trend, and **License Headroom** — daily ingest trended against the licensed quota with a days‑to‑quota projection |
 
 A global **group** selector (all groups / any stream group / edge fleet), a **time‑range**
-selector (1h · 6h · 24h · 7d), and 30‑second auto‑refresh apply across every page.
+selector (1h · 6h · 24h · 7d; new users start on 1h), and 30‑second auto‑refresh apply across every page
+(Data Value always shows its billing days; Route Health looks back at least 2 hours).
 Summary tiles are clickable wherever a page can break the number down — for example
 **Unhealthy** or **Backpressured** on Destinations, **Failed** on Collectors, **Stalled
 Routes**, **Errors** on Notifications — and the Overview tiles open the page behind them.

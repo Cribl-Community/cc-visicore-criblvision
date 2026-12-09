@@ -19,16 +19,25 @@ const STALL_OPTIONS = [
   { seconds: 12 * 3600, label: '12 hours' },
 ];
 
+// Spotting a route that went quiet needs a window longer than the stall
+// threshold, so this page looks back at least this far even when the app-wide
+// time range is shorter.
+const MIN_LOOKBACK_SECONDS = 2 * 3600;
+
 type Filter = 'all' | 'stalled' | 'active';
 
 export function RouteHealthPage() {
   const { group, range, tick } = useApp();
-  const [stallSeconds, setStallSeconds] = usePref('stallSeconds', 2 * 3600);
+  const [stallSeconds, setStallSeconds] = usePref('stallSeconds', 3600);
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
 
+  const lookbackSeconds = Math.max(range.rangeSeconds, MIN_LOOKBACK_SECONDS);
+  const lookbackLabel =
+    lookbackSeconds > range.rangeSeconds ? `last ${MIN_LOOKBACK_SECONDS / 3600} hours` : range.label.toLowerCase();
+
   const raw = useAsync<MetricRow[]>(
-    () => getRouteSeries(group, range.rangeSeconds, range.bucketSeconds),
+    () => getRouteSeries(group, lookbackSeconds, range.bucketSeconds),
     [group, range.id, tick],
   );
 
@@ -57,7 +66,7 @@ export function RouteHealthPage() {
 
   // A route can only look "stalled" if the lookback window is longer than the
   // stall threshold; otherwise a silent route simply has no rows in the window.
-  const windowTooShort = range.rangeSeconds <= stallSeconds;
+  const windowTooShort = lookbackSeconds <= stallSeconds;
   const now = Date.now();
 
   return (
@@ -85,12 +94,17 @@ export function RouteHealthPage() {
           active={filter === 'all'}
           onClick={() => setFilter('all')}
         />
-        <StatTile label="Volume In" value={formatBytes(totalBytes)} accent="var(--series-in)" />
+        <StatTile
+          label="Volume In"
+          value={formatBytes(totalBytes)}
+          accent="var(--series-in)"
+          foot={<span>{lookbackLabel}</span>}
+        />
       </div>
 
       {windowTooShort && (
         <div className="error-banner" style={{ marginBottom: 14 }}>
-          ⚠ The selected time range ({range.label.toLowerCase()}) is not longer than the stall
+          ⚠ The lookback window ({lookbackLabel}) is not longer than the stall
           threshold ({formatDuration(stallSeconds)}), so stalled routes can't be detected — pick a
           longer time range or a shorter threshold.
         </div>
@@ -193,7 +207,7 @@ export function RouteHealthPage() {
                   <tr>
                     <td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 24 }}>
                       {routes.length === 0
-                        ? `No routes reported data in the ${range.label.toLowerCase()} window.`
+                        ? `No routes reported data in the ${lookbackLabel} window.`
                         : 'No matches'}
                     </td>
                   </tr>

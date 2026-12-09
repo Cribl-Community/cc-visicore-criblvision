@@ -27,6 +27,10 @@ export const TIME_RANGES: TimeRange[] = [
   { id: '7d', label: 'Last 7 days', rangeSeconds: 604800, bucketSeconds: 3600 },
 ];
 
+// New users start on the shortest range: it's the quickest to load on large
+// deployments. A range the user picked before is restored from their preferences.
+const DEFAULT_RANGE = TIME_RANGES[0];
+
 const REFRESH_MS = 30000;
 // How often to ask "is a refresh due?" Checking every second means the next
 // refresh starts soon after slow loads finish, instead of a full cycle later.
@@ -52,7 +56,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupsLoading, setGroupsLoading] = useState(true);
   const [group, setGroup] = useState<string>('all');
-  const [rangeId, setRangeId] = useState<string>('6h');
+  const [rangeId, setRangeId] = useState<string>(DEFAULT_RANGE.id);
   const [tick, setTick] = useState(0);
   const [lastRefresh, setLastRefresh] = useState(() => Date.now());
   // The refresh timer reads this ref, so it always sees the latest time without restarting.
@@ -113,7 +117,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [refreshNow]);
 
   const range = useMemo(
-    () => TIME_RANGES.find((r) => r.id === rangeId) ?? TIME_RANGES[1],
+    () => TIME_RANGES.find((r) => r.id === rangeId) ?? DEFAULT_RANGE,
     [rangeId],
   );
 
