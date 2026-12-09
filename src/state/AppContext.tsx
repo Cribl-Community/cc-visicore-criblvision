@@ -28,6 +28,9 @@ export const TIME_RANGES: TimeRange[] = [
 ];
 
 const REFRESH_MS = 30000;
+// How often to ask "is a refresh due?" Checking every second means the next
+// refresh starts soon after slow loads finish, instead of a full cycle later.
+const REFRESH_CHECK_MS = 1000;
 
 interface AppState {
   groups: Group[];
@@ -52,9 +55,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [rangeId, setRangeId] = useState<string>('6h');
   const [tick, setTick] = useState(0);
   const [lastRefresh, setLastRefresh] = useState(() => Date.now());
+  // The refresh timer reads this ref, so it always sees the latest time without restarting.
   const lastRefreshRef = useRef(lastRefresh);
 
-  const doRefresh = useCallback(() => {
+  const refreshNow = useCallback(() => {
     lastRefreshRef.current = Date.now();
     setTick((n) => n + 1);
     setLastRefresh(lastRefreshRef.current);
@@ -66,7 +70,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const prefsRestored = useRef(false);
   useEffect(() => {
     let alive = true;
-    const done = startLoad();
+    const finishLoad = startLoad();
     Promise.all([getGroups().catch(() => null), loadPrefs()])
       .then(([gs, prefs]) => {
         if (!alive || !gs) return;
@@ -84,29 +88,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       })
       .finally(() => {
-        done();
+        finishLoad();
         if (alive) setGroupsLoading(false);
       });
     return () => {
       alive = false;
-      done();
+      finishLoad();
     };
   }, [tick]);
 
   useEffect(() => {
-    // Refresh once REFRESH_MS has passed, only while the tab is visible and no load is pending.
-    const maybeRefresh = () => {
-      if (!document.hidden && loadsInProgress() === 0 && Date.now() - lastRefreshRef.current >= REFRESH_MS) {
-        doRefresh();
-      }
+    // A refresh is due once REFRESH_MS has passed, but only runs while someone can
+    // see the tab and the previous round of loads has finished.
+    const refreshIfDue = () => {
+      const due = Date.now() - lastRefreshRef.current >= REFRESH_MS;
+      if (due && !document.hidden && loadsInProgress() === 0) refreshNow();
     };
-    const t = setInterval(maybeRefresh, 1000);
-    document.addEventListener('visibilitychange', maybeRefresh);
+    const timer = setInterval(refreshIfDue, REFRESH_CHECK_MS);
+    document.addEventListener('visibilitychange', refreshIfDue);
     return () => {
-      clearInterval(t);
-      document.removeEventListener('visibilitychange', maybeRefresh);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfDue);
     };
-  }, [doRefresh]);
+  }, [refreshNow]);
 
   const range = useMemo(
     () => TIME_RANGES.find((r) => r.id === rangeId) ?? TIME_RANGES[1],
@@ -128,10 +132,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         savePrefs({ rangeId: id });
       },
       tick,
-      refresh: doRefresh,
+      refresh: refreshNow,
       lastRefresh,
     }),
-    [groups, groupsLoading, group, range, tick, lastRefresh, doRefresh],
+    [groups, groupsLoading, group, range, tick, lastRefresh, refreshNow],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
