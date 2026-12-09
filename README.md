@@ -145,6 +145,9 @@ alert catalog's scheduled searches):
 - `GET /system/info`, `/system/licenses/usage`, `/system/licenses` — leader vitals, daily usage & quota
 - App‑scoped KV store (`/kvstore/vision/prefs`) — persisted UI preferences
 
+At most ten API calls run at once. If the leader answers `429 Too Many Requests`, every
+call waits for its `Retry-After` before retrying, so large deployments don't get throttled.
+
 When run standalone (`npm run dev`, no Cribl host) it falls back to captured demo
 fixtures in `public/fixtures.json`, so the full UI is viewable without a live leader — a
 **DEMO DATA** badge is shown in that mode.
