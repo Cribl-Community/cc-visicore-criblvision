@@ -1,0 +1,43 @@
+name: Tag release
+
+# When a merge to main changes the version in package.json, tag that commit
+# v<version> and start the Release workflow for the tag. A tag pushed with the
+# workflow's own token doesn't start other workflows, so Release is started here.
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag the new version and start Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # main as it was before this push, however many commits the push holds.
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          git fetch -q --depth=1 origin "$BEFORE_SHA"
+          BEFORE=$(git show "$BEFORE_SHA:package.json" | node -p "JSON.parse(require('fs').readFileSync(0)).version")
+          if [ "$VERSION" = "$BEFORE" ]; then
+            echo "Version $VERSION wasn't bumped; nothing to release."
+            exit 0
+          fi
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG is already released."
+            exit 0
+          fi
+          # A rerun after a failed start finds the tag already there and only starts Release.
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            git tag "$TAG"
+            git push origin "$TAG"
+          fi
+          gh workflow run release.yml --ref "$TAG"
