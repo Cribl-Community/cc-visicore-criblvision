@@ -14,6 +14,7 @@ import type {
   SystemMessage,
   WorkerNode,
 } from './types';
+import { limitedFetch } from './limiter';
 
 export interface CriblUser {
   id: string;
@@ -86,38 +87,35 @@ const IN_OUT_AGGS = [
 // Low-level transport
 // ---------------------------------------------------------------------------
 
+/**
+ * Shared by apiGet, apiPost, apiPatch and apiDelete: sends JSON, goes through the
+ * shared limiter, and turns any non-2xx answer into an error that names the call.
+ */
+async function api(method: string, path: string, body?: unknown): Promise<Response> {
+  const init: RequestInit = { method, headers: { accept: 'application/json' } };
+  if (body !== undefined) {
+    (init.headers as Record<string, string>)['content-type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+  const res = await limitedFetch(`${API_URL}${path}`, init);
+  if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${res.statusText}`);
+  return res;
+}
+
 async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { headers: { accept: 'application/json' } });
-  if (!res.ok) throw new Error(`GET ${path} → ${res.status} ${res.statusText}`);
-  return res.json() as Promise<T>;
+  return (await api('GET', path)).json() as Promise<T>;
 }
 
 async function apiPost<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`POST ${path} → ${res.status} ${res.statusText}`);
-  return res.json() as Promise<T>;
+  return (await api('POST', path, body)).json() as Promise<T>;
 }
 
 async function apiPatch<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    method: 'PATCH',
-    headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`PATCH ${path} → ${res.status} ${res.statusText}`);
-  return res.json() as Promise<T>;
+  return (await api('PATCH', path, body)).json() as Promise<T>;
 }
 
 async function apiDelete(path: string): Promise<void> {
-  const res = await fetch(`${API_URL}${path}`, {
-    method: 'DELETE',
-    headers: { accept: 'application/json' },
-  });
-  if (!res.ok) throw new Error(`DELETE ${path} → ${res.status} ${res.statusText}`);
+  await api('DELETE', path);
 }
 
 interface Fixtures {
@@ -1529,7 +1527,7 @@ export async function runSearch(query: string, earliest: string): Promise<Search
     await new Promise((r) => setTimeout(r, 400));
     return { rows: [], total: 0 };
   }
-  const created = await fetch(`${API_URL}${SEARCH_JOBS}`, {
+  const created = await limitedFetch(`${API_URL}${SEARCH_JOBS}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ query, earliest, latest: 'now' }),
@@ -1551,7 +1549,9 @@ export async function runSearch(query: string, earliest: string): Promise<Search
   }
 
   // Results are NDJSON: a header line, then one row per line.
-  const res = await fetch(`${API_URL}${job}/results?limit=50`, { headers: { accept: 'application/x-ndjson' } });
+  const res = await limitedFetch(`${API_URL}${job}/results?limit=50`, {
+    headers: { accept: 'application/x-ndjson' },
+  });
   if (!res.ok) throw new Error(`GET ${job}/results → ${res.status} ${res.statusText}`);
   const [header, ...lines] = (await res.text()).split('\n').filter((l) => l.trim());
   const rows = lines.map((l) => JSON.parse(l) as Record<string, unknown>);
