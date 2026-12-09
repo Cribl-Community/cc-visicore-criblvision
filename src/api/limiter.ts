@@ -6,8 +6,10 @@
 // Enough parallel calls to load a page quickly without flooding the leader.
 const MAX_IN_FLIGHT = 10;
 const MAX_RETRIES = 3;
-// Used when a 429's Retry-After header is missing, zero, negative or not a number.
+// The leader sends Retry-After as whole seconds. Anything else (missing, zero,
+// negative, or an HTTP date) waits the default; no wait is longer than the max.
 const DEFAULT_RETRY_AFTER_SECONDS = 5;
+const MAX_RETRY_AFTER_SECONDS = 300;
 
 let inFlight = 0;
 // While Date.now() is before this, no new call starts. Shared, because the leader's
@@ -35,7 +37,7 @@ export async function limitedFetch(url: string, init?: RequestInit): Promise<Res
     }
     if (res.status !== 429) return res;
     const retryAfter = Number(res.headers.get('retry-after'));
-    const waitSeconds = retryAfter > 0 && Number.isFinite(retryAfter) ? retryAfter : DEFAULT_RETRY_AFTER_SECONDS;
+    const waitSeconds = retryAfter > 0 ? Math.min(retryAfter, MAX_RETRY_AFTER_SECONDS) : DEFAULT_RETRY_AFTER_SECONDS;
     pausedUntil = Math.max(pausedUntil, Date.now() + waitSeconds * 1000);
     if (attempt === MAX_RETRIES) return res;
   }
