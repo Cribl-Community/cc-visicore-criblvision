@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -8,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { getGroups } from '../api/client';
+import { loadsInProgress, startLoad } from '../hooks/useAsync';
 import { loadPrefs, savePrefs } from '../lib/prefs';
 import type { Group } from '../api/types';
 
@@ -25,7 +27,14 @@ export const TIME_RANGES: TimeRange[] = [
   { id: '7d', label: 'Last 7 days', rangeSeconds: 604800, bucketSeconds: 3600 },
 ];
 
+// New users start on the shortest range: it's the quickest to load on large
+// deployments. A range the user picked before is restored from their preferences.
+const DEFAULT_RANGE = TIME_RANGES[0];
+
 const REFRESH_MS = 30000;
+// How often to ask "is a refresh due?" Checking every second means the next
+// refresh starts soon after slow loads finish, instead of a full cycle later.
+const REFRESH_CHECK_MS = 1000;
 
 interface AppState {
   groups: Group[];
@@ -47,9 +56,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupsLoading, setGroupsLoading] = useState(true);
   const [group, setGroup] = useState<string>('all');
-  const [rangeId, setRangeId] = useState<string>('6h');
+  const [rangeId, setRangeId] = useState<string>(DEFAULT_RANGE.id);
   const [tick, setTick] = useState(0);
   const [lastRefresh, setLastRefresh] = useState(() => Date.now());
+  // The refresh timer reads this ref, so it always sees the latest time without restarting.
+  const lastRefreshRef = useRef(lastRefresh);
+
+  const refreshNow = useCallback(() => {
+    lastRefreshRef.current = Date.now();
+    setTick((n) => n + 1);
+    setLastRefresh(lastRefreshRef.current);
+  }, []);
 
   // The group inventory reloads on every refresh, so a new group appears — and a
   // failed first load recovers — without reloading the page. A failed reload
@@ -57,6 +74,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const prefsRestored = useRef(false);
   useEffect(() => {
     let alive = true;
+    const finishLoad = startLoad();
     Promise.all([getGroups().catch(() => null), loadPrefs()])
       .then(([gs, prefs]) => {
         if (!alive || !gs) return;
@@ -73,22 +91,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setRangeId(prefs.rangeId);
         }
       })
-      .finally(() => alive && setGroupsLoading(false));
+      .finally(() => {
+        finishLoad();
+        if (alive) setGroupsLoading(false);
+      });
     return () => {
       alive = false;
+      finishLoad();
     };
   }, [tick]);
 
   useEffect(() => {
-    const t = setInterval(() => {
-      setTick((n) => n + 1);
-      setLastRefresh(Date.now());
-    }, REFRESH_MS);
-    return () => clearInterval(t);
-  }, []);
+    // A refresh is due once REFRESH_MS has passed, but only runs while someone can
+    // see the tab and the previous round of loads has finished.
+    const refreshIfDue = () => {
+      const due = Date.now() - lastRefreshRef.current >= REFRESH_MS;
+      if (due && !document.hidden && loadsInProgress() === 0) refreshNow();
+    };
+    const timer = setInterval(refreshIfDue, REFRESH_CHECK_MS);
+    document.addEventListener('visibilitychange', refreshIfDue);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfDue);
+    };
+  }, [refreshNow]);
 
   const range = useMemo(
-    () => TIME_RANGES.find((r) => r.id === rangeId) ?? TIME_RANGES[1],
+    () => TIME_RANGES.find((r) => r.id === rangeId) ?? DEFAULT_RANGE,
     [rangeId],
   );
 
@@ -107,13 +136,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         savePrefs({ rangeId: id });
       },
       tick,
-      refresh: () => {
-        setTick((n) => n + 1);
-        setLastRefresh(Date.now());
-      },
+      refresh: refreshNow,
       lastRefresh,
     }),
-    [groups, groupsLoading, group, range, tick, lastRefresh],
+    [groups, groupsLoading, group, range, tick, lastRefresh, refreshNow],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

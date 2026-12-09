@@ -1,5 +1,29 @@
 import { useEffect, useState } from 'react';
 
+// How many data loads are running right now, app-wide. Auto-refresh waits for
+// this to reach zero, so a slow leader never gets a new round of requests
+// stacked on top of the round it is still answering.
+let pendingLoads = 0;
+
+export function loadsInProgress(): number {
+  return pendingLoads;
+}
+
+/**
+ * Marks one load as running and returns `finishLoad`, which marks it done.
+ * Both "the request settled" and "the page went away" call `finishLoad`;
+ * only the first call counts, so the total can't drift below the truth.
+ */
+export function startLoad(): () => void {
+  pendingLoads += 1;
+  let finished = false;
+  return function finishLoad() {
+    if (finished) return;
+    finished = true;
+    pendingLoads -= 1;
+  };
+}
+
 export interface AsyncState<T> {
   data: T | null;
   loading: boolean;
@@ -17,7 +41,11 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[]): AsyncSta
   useEffect(() => {
     let alive = true;
     setState((s) => ({ ...s, loading: true, error: null }));
-    loader()
+    const finishLoad = startLoad();
+    // Calling the loader inside the chain means even an error it throws before
+    // returning a promise reaches .catch, and finishLoad still runs.
+    Promise.resolve()
+      .then(loader)
       .then((data) => {
         if (alive) setState({ data, loading: false, error: null });
       })
@@ -28,9 +56,12 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[]): AsyncSta
             loading: false,
             error: e instanceof Error ? e.message : String(e),
           }));
-      });
+      })
+      .finally(finishLoad);
     return () => {
       alive = false;
+      // Nobody will see this result now, so it shouldn't hold back auto-refresh.
+      finishLoad();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
