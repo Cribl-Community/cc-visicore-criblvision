@@ -23,7 +23,7 @@ export function DataValue() {
   const quota = useAsync(() => getLicenseQuota(), [tick]);
   const [price, setPrice] = usePref('priceGB', 2.5);
 
-  const items = usage.data ?? [];
+  const items = useMemo(() => usage.data ?? [], [usage.data]);
   const days = items.length;
 
   const totals = useMemo(() => {
