@@ -1,4 +1,6 @@
 name: Release
+# Name each run after its tag; a run started by tag-release.yml would otherwise show only "Release".
+run-name: Release ${{ github.ref_name }}
 
 on:
   push:
