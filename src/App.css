@@ -1454,6 +1454,36 @@ button.multi-option {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
+/* A group too large to draw: a healthy / down bar above its first down nodes. */
+.hm-sample {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+}
+.hm-sample .stackbar {
+  align-self: stretch;
+}
+/* Keeps a handful of down nodes visible next to thousands of healthy ones. */
+.hm-sample .stackbar span {
+  min-width: 3px;
+}
+.hm-sample .hm-comb {
+  max-width: 100%;
+}
+.hm-sample-note {
+  font-size: 11px;
+  color: var(--muted);
+}
+.hm-more {
+  padding: 11px 6px 4px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-2);
+}
 .hm-hex {
   cursor: pointer;
   outline: none;
@@ -1723,4 +1753,36 @@ button.multi-option {
 }
 .target-test.fail {
   color: var(--critical);
+}
+
+/* ---- Paged node tables and the node picker ------------------------------ */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.pager span {
+  margin-right: 4px;
+}
+/* A text field styled as .select has no menu arrow to leave room for. */
+.search-field {
+  padding-right: 12px;
+  cursor: text;
+}
+/* Rows stay put while the next page loads; dimming shows they are the old ones. */
+.table-wrap.loading {
+  opacity: 0.55;
+}
+.node-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.node-picker .select {
+  max-width: 320px;
 }

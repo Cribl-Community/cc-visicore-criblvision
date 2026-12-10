@@ -11,10 +11,9 @@ import {
 } from '../api/client';
 import { getIOStatuses, getNodeHealthCounts } from '../api/health';
 import type { SystemMessage } from '../api/types';
-import { getIOLogs, getInputStatus, getOutputStatus, getWorkers } from '../api/client';
+import { getIOLogs, getInputStatus, getOutputStatus } from '../api/client';
 import { Card, StatTile, Loading, ErrorBanner, HealthBadge } from '../components/ui';
 import { GroupHealthList } from '../components/FleetMap';
-import { nodeHealthy } from '../lib/fleet';
 import { countHealth, normHealth } from '../lib/metrics';
 import { formatBytes, formatCount, formatTime, timeAgo } from '../lib/format';
 
@@ -180,7 +179,7 @@ type SortKey = 'id' | 'group' | 'type' | 'health' | 'bytes' | 'events' | 'droppe
 const HEALTH_ORDER: Record<string, number> = { Red: 0, Yellow: 1, Green: 2, Unknown: 3 };
 
 export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
-  const { group, setGroup, range, tick } = useApp();
+  const { group, groups, setGroup, range, tick } = useApp();
   const groupIds = useGroupIds();
   const idKey = groupIds.join(',');
   const isSource = kind === 'source';
@@ -258,14 +257,12 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
 
   const counts = countHealth(rows.map((r) => r.health));
 
-  // Connected nodes per group — a group with none explains why its objects are down.
-  const workers = useAsync(() => getWorkers(), [tick]);
+  // Nodes per group, as the Leader counts them — a group with none explains why its objects are down.
   const nodeCounts = useMemo(() => {
-    if (!workers.data) return null;
     const m = new Map<string, number>();
-    for (const w of workers.data) if (nodeHealthy(w)) m.set(w.group, (m.get(w.group) ?? 0) + 1);
-    return m;
-  }, [workers.data]);
+    for (const g of groups) if (g.workerCount !== undefined) m.set(g.id, g.workerCount);
+    return m.size > 0 ? m : null;
+  }, [groups]);
 
   const shown = useMemo(() => {
     let list = rows;

@@ -7,11 +7,12 @@ import {
   getTopInputs,
   getTopOutputs,
   getTopRoutes,
-  getWorkers,
   getMessages,
 } from '../api/client';
 import { getIOStatuses } from '../api/health';
-import { Card, StatTile, BarList, Loading, ErrorBanner, HealthBadge, Meter } from '../components/ui';
+import { getFleetNodes, getNodeCounts } from '../api/nodes';
+import { useNodePage, NODE_PAGE_SIZE } from '../hooks/useNodePage';
+import { Card, StatTile, BarList, Loading, ErrorBanner, HealthBadge, Meter, Pager } from '../components/ui';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { HealthDonut } from '../components/charts/HealthDonut';
 import { HostMap, NodeDrawer } from '../components/FleetMap';
@@ -38,7 +39,14 @@ export function Overview() {
   const topIn = useAsync(() => getTopInputs(group, range.rangeSeconds), [group, range.id, tick]);
   const topOut = useAsync(() => getTopOutputs(group, range.rangeSeconds), [group, range.id, tick]);
   const topRoutes = useAsync(() => getTopRoutes(group, range.rangeSeconds), [group, range.id, tick]);
-  const workers = useAsync(() => getWorkers(), [tick]);
+  // Nodes are never loaded as one list: counts for the tile, a bounded set per
+  // group for the map, and one page at a time for the table.
+  const shownGroups = useMemo(() => (group === 'all' ? groups : groups.filter((g) => g.id === group)), [groups, group]);
+  const nodeCounts = useAsync(() => getNodeCounts(group), [group, tick]);
+  // Tagged with the selection it was loaded for, so one group's nodes are never drawn as another's.
+  const fleetLoad = useAsync(async () => ({ idKey, nodes: await getFleetNodes(shownGroups) }), [idKey, tick]);
+  const fleetNodes = fleetLoad.data?.idKey === idKey ? fleetLoad.data.nodes : null;
+  const table = useNodePage(group, tick);
   const messages = useAsync(() => getMessages(), [tick]);
 
   const rows = tp.data ?? [];
@@ -57,21 +65,9 @@ export function Overview() {
   const srcHealth = countHealth(inputs.map((s) => s.status?.health));
   const dstHealth = countHealth(outputs.map((s) => s.status?.health));
 
-  const nodes = (workers.data ?? []).filter((w) =>
-    group === 'all' ? true : w.group === group,
-  );
-  const healthyNodes = nodes.filter((w) => w.status === 'healthy' && !w.disconnected).length;
-
   const fleet = useMemo(
-    () =>
-      summarizeGroups(
-        group === 'all' ? groups : groups.filter((g) => g.id === group),
-        workers.data ?? [],
-        inputs,
-        outputs,
-        failedGroups,
-      ),
-    [groups, group, workers.data, inputs, outputs, failedGroups],
+    () => summarizeGroups(shownGroups, fleetNodes, inputs, outputs, failedGroups),
+    [shownGroups, fleetNodes, inputs, outputs, failedGroups],
   );
 
   const msgList = messages.data ?? [];
@@ -112,7 +108,11 @@ export function Overview() {
         />
         <StatTile
           label="Healthy Nodes"
-          value={`${healthyNodes}/${nodes.length || 0}`}
+          value={
+            nodeCounts.data
+              ? `${nodeCounts.data.healthy.toLocaleString()}/${nodeCounts.data.total.toLocaleString()}`
+              : '—'
+          }
           accent={
             errCount > 0 || srcHealth.Red + dstHealth.Red > 0
               ? 'var(--critical)'
@@ -131,7 +131,7 @@ export function Overview() {
 
       <Card
         title="Worker Groups & Edge Fleets"
-        note={group === 'all' ? 'one hexagon per node · click one for its detail, or a group name to focus on it' : undefined}
+        note={group === 'all' ? 'a hexagon per node · click one for its detail, or a group name to focus on it' : undefined}
         right={
           group !== 'all' ? (
             <button className="btn btn-sm" onClick={() => setGroup('all')}>
@@ -140,11 +140,13 @@ export function Overview() {
           ) : undefined
         }
       >
-        {(status.loading && !status.data) || (workers.loading && !workers.data) ? (
+        {(status.loading && !status.data) || (fleetLoad.loading && !fleetNodes) ? (
           <Loading height={140} />
+        ) : !fleetNodes ? (
+          <ErrorBanner message={fleetLoad.error ?? 'Could not load nodes'} />
         ) : (
           <HostMap
-            summaries={fleet}
+            summary={fleet}
             selected={group}
             onSelectGroup={setGroup}
             onSelectNode={setOpenNode}
@@ -232,57 +234,75 @@ export function Overview() {
         </Card>
       </div>
 
-      <Card title="Worker & Edge Nodes" note={`${nodes.length} node${nodes.length === 1 ? '' : 's'}`}>
-        {workers.loading && !workers.data ? (
+      <Card
+        title="Worker & Edge Nodes"
+        right={
+          <input
+            className="select search-field"
+            placeholder="Search hostname or id…"
+            value={table.search}
+            onChange={(e) => table.setSearch(e.target.value)}
+            style={{ width: 200 }}
+          />
+        }
+      >
+        {table.firstLoad ? (
           <Loading />
-        ) : nodes.length === 0 ? (
-          <div className="center-state">No connected nodes for this selection</div>
-        ) : (
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th className="no-sort">Host</th>
-                  <th className="no-sort">Group</th>
-                  <th className="no-sort">Status</th>
-                  <th className="no-sort">CPUs</th>
-                  <th className="no-sort">Memory</th>
-                  <th className="no-sort" style={{ width: 160 }}>
-                    Disk
-                  </th>
-                  <th className="no-sort">Version</th>
-                </tr>
-              </thead>
-              <tbody>
-                {nodes.map((w) => {
-                  const disk =
-                    w.info.totalDiskSpace && w.info.freeDiskSpace
-                      ? (1 - w.info.freeDiskSpace / w.info.totalDiskSpace) * 100
-                      : 0;
-                  return (
-                    <tr key={w.id}>
-                      <td className="id-cell">{w.info.hostname ?? w.id.slice(0, 12)}</td>
-                      <td>
-                        <span className="type-chip">{w.group}</span>
-                      </td>
-                      <td>
-                        <HealthBadge
-                          health={w.status === 'healthy' && !w.disconnected ? 'Green' : 'Red'}
-                          label={w.disconnected ? 'Disconnected' : w.status}
-                        />
-                      </td>
-                      <td className="mono">{w.info.cpus ?? '—'}</td>
-                      <td className="mono">{w.info.totalmem ? formatBytes(w.info.totalmem) : '—'}</td>
-                      <td>
-                        <Meter pct={disk} />
-                      </td>
-                      <td className="mono muted">{w.info.cribl?.version ?? '—'}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        ) : table.error && table.nodes.length === 0 ? (
+          <ErrorBanner message={table.error} />
+        ) : table.total === 0 ? (
+          <div className="center-state">
+            {table.search.trim() ? 'No nodes match this search' : 'No connected nodes for this selection'}
           </div>
+        ) : (
+          <>
+            <div className={`table-wrap${table.loading ? ' loading' : ''}`}>
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th className="no-sort">Host</th>
+                    <th className="no-sort">Group</th>
+                    <th className="no-sort">Status</th>
+                    <th className="no-sort">CPUs</th>
+                    <th className="no-sort">Memory</th>
+                    <th className="no-sort" style={{ width: 160 }}>
+                      Disk
+                    </th>
+                    <th className="no-sort">Version</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {table.nodes.map((w) => {
+                    const disk =
+                      w.info.totalDiskSpace && w.info.freeDiskSpace
+                        ? (1 - w.info.freeDiskSpace / w.info.totalDiskSpace) * 100
+                        : 0;
+                    return (
+                      <tr key={w.id}>
+                        <td className="id-cell">{w.info.hostname ?? w.id.slice(0, 12)}</td>
+                        <td>
+                          <span className="type-chip">{w.group}</span>
+                        </td>
+                        <td>
+                          <HealthBadge
+                            health={w.status === 'healthy' && !w.disconnected ? 'Green' : 'Red'}
+                            label={w.disconnected ? 'Disconnected' : w.status}
+                          />
+                        </td>
+                        <td className="mono">{w.info.cpus ?? '—'}</td>
+                        <td className="mono">{w.info.totalmem ? formatBytes(w.info.totalmem) : '—'}</td>
+                        <td>
+                          <Meter pct={disk} />
+                        </td>
+                        <td className="mono muted">{w.info.cribl?.version ?? '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <Pager page={table.page} pageSize={NODE_PAGE_SIZE} total={table.total} onPage={table.setPage} />
+          </>
         )}
       </Card>
     </>

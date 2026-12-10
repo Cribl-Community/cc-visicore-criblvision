@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
-import { getWorkers, getNodeThroughput, getWorkerProcessRows } from '../api/client';
+import { getNodeThroughput, getWorkerProcessRows } from '../api/client';
+import type { WorkerNode } from '../api/types';
 import { Card, StatTile, Loading, ErrorBanner } from '../components/ui';
+import { NodePicker } from '../components/NodePicker';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { splitToSeries } from '../lib/metrics';
 import { formatBytes, formatCount } from '../lib/format';
@@ -41,25 +43,9 @@ export function SizingCalculator() {
   const { group, range, tick } = useApp();
   const [cpuSpeed, setCpuSpeed] = useState(3.0);
   const [cpuType, setCpuType] = useState(200);
-  const [nodeId, setNodeId] = useState<string | null>(null);
-
-  const workers = useAsync(() => getWorkers(), [tick]);
-  const nodeOptions = useMemo(() => {
-    const all = workers.data ?? [];
-    return (group === 'all' ? all : all.filter((w) => w.group === group)).sort((a, b) =>
-      (a.info.hostname ?? a.id).localeCompare(b.info.hostname ?? b.id),
-    );
-  }, [workers.data, group]);
-
-  useEffect(() => {
-    if (nodeOptions.length === 0) {
-      setNodeId(null);
-    } else if (!nodeId || !nodeOptions.some((w) => w.id === nodeId)) {
-      setNodeId(nodeOptions[0].id);
-    }
-  }, [nodeOptions, nodeId]);
-
-  const selectedNode = nodeOptions.find((w) => w.id === nodeId);
+  // Chosen in the node picker, which also keeps it inside the selected group.
+  const [selectedNode, setSelectedNode] = useState<WorkerNode | null>(null);
+  const nodeId = selectedNode?.id ?? null;
   const wpCount = selectedNode?.workerProcesses ?? 1;
 
   const throughput = useAsync(
@@ -127,21 +113,7 @@ export function SizingCalculator() {
         <div className="filter-bar">
           <div className="filter-group">
             <span className="control-label">Worker Node</span>
-            <div className="control">
-              <select
-                className="select"
-                value={nodeId ?? ''}
-                onChange={(e) => setNodeId(e.target.value)}
-                disabled={nodeOptions.length === 0}
-              >
-                {nodeOptions.length === 0 && <option value="">No nodes</option>}
-                {nodeOptions.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.info.hostname ?? w.id}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <NodePicker group={group} tick={tick} value={selectedNode} onChange={setSelectedNode} />
           </div>
 
           <div className="filter-group">
