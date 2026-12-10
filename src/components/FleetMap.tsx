@@ -3,12 +3,12 @@
 // configured per group — so these components roll health up to the group and
 // let a click scope the app to one group or open one node.
 
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { WorkerNode } from '../api/types';
 import { getNodeMetrics } from '../api/client';
 import { useAsync } from '../hooks/useAsync';
 import { countHealth, type HealthCounts } from '../lib/metrics';
-import { nodeHealthy, type GroupStatus, type GroupSummary } from '../lib/fleet';
+import { nodeHealthy, type FleetSummary, type GroupStatus, type GroupSummary } from '../lib/fleet';
 import { formatBytes, timeAgo } from '../lib/format';
 import { HealthBadge, Meter } from './ui';
 import { Sparkline } from './charts/Sparkline';
@@ -51,9 +51,10 @@ function Flag({ color, children }: { color: string; children: ReactNode }) {
 }
 
 // ---- Host map -------------------------------------------------------------
-// One small hexagon per node, a row per worker group / edge fleet, columns
-// aligned so groups compare at a glance. Hexagons fill by health or by a
-// utilization metric; the node table below each page is the same data as text.
+// A row per worker group / edge fleet, columns aligned so groups compare at a
+// glance. A group small enough to load in full gets one small hexagon per
+// node; a larger one gets a healthy / down bar and hexagons for its first few
+// down nodes. Hexagons fill by health or by a utilization metric.
 
 type Fill = 'health' | 'cpu' | 'mem' | 'disk';
 const FILLS: { id: Fill; label: string }[] = [
@@ -63,8 +64,10 @@ const FILLS: { id: Fill; label: string }[] = [
   { id: 'disk', label: 'Disk' },
 ];
 
-// CPU and memory need one request per node, so only the first nodes are sampled.
+// CPU and memory need one request per node, so only the first connected nodes are sampled.
 const USAGE_MAX_NODES = 60;
+// Groups without nodes are listed by name, up to this many.
+const EMPTY_GROUPS_MAX = 20;
 const USAGE_RANGE_SEC = 900;
 const NO_DATA = 'var(--surface-3)';
 
@@ -99,8 +102,11 @@ interface Hover {
   y: number;
 }
 
-/** Nodes as a honeycomb strip: up to 24 per row, odd rows nested into the row above. */
-function Honeycomb({
+/**
+ * Nodes as a honeycomb strip: up to 24 per row, odd rows nested into the row above.
+ * Memoized, so moving the pointer over one group doesn't redraw every other group.
+ */
+const Honeycomb = memo(function Honeycomb({
   nodes,
   colorOf,
   onHover,
@@ -148,6 +154,52 @@ function Honeycomb({
       })}
     </svg>
   );
+});
+
+/** The nodes of one group: all of them, or for a large group a bar and its first down nodes. */
+function GroupNodes({
+  group: g,
+  colorOf,
+  onHover,
+  onSelect,
+}: {
+  group: GroupSummary;
+  colorOf: (w: WorkerNode) => string;
+  onHover: (node: WorkerNode | null, el?: Element) => void;
+  onSelect: (node: WorkerNode) => void;
+}) {
+  const count = g.total > 0 && <span className="hm-count">{g.total.toLocaleString()}</span>;
+  if (g.nodesFailed) {
+    return (
+      <div className="hm-nodes">
+        <span className="muted">Could not load</span>
+        {count}
+      </div>
+    );
+  }
+  const comb = g.nodes.length > 0 && <Honeycomb nodes={g.nodes} colorOf={colorOf} onHover={onHover} onSelect={onSelect} />;
+  if (g.nodes.length >= g.total) {
+    return (
+      <div className="hm-nodes">
+        {comb}
+        {count}
+      </div>
+    );
+  }
+  return (
+    <div className="hm-nodes">
+      <div className="hm-sample">
+        <StackBar counts={{ Green: g.total - g.nodesDown, Yellow: 0, Red: g.nodesDown, Unknown: 0, total: g.total }} />
+        {comb}
+        {g.nodesDown > g.nodes.length && (
+          <span className="hm-sample-note">
+            first {g.nodes.length} of {g.nodesDown.toLocaleString()} down nodes drawn
+          </span>
+        )}
+      </div>
+      {count}
+    </div>
+  );
 }
 
 /** Source or Destination health for one group: a thin bar and the count in words. */
@@ -167,18 +219,19 @@ function IOHealth({ counts, failed }: { counts: HealthCounts; failed: boolean })
 
 /**
  * Host map of the deployment: a row per worker group or edge fleet, a hexagon
- * per node. Click a hexagon for the node, or a group's name to focus the app
- * on that group. Groups without connected nodes collapse into one line.
+ * per node (for a large group: a bar, and a hexagon per down node). Click a
+ * hexagon for the node, or a group's name to focus the app on that group.
+ * Groups without nodes collapse into one line.
  */
 export function HostMap({
-  summaries,
+  summary,
   selected,
   onSelectGroup,
   onSelectNode,
   tick,
   showIO = true,
 }: {
-  summaries: GroupSummary[];
+  summary: FleetSummary;
   /** Group the app is scoped to, or 'all'. */
   selected: string;
   onSelectGroup: (id: string) => void;
@@ -192,11 +245,12 @@ export function HostMap({
   const [hover, setHover] = useState<Hover | null>(null);
   const root = useRef<HTMLDivElement>(null);
 
-  const live = summaries.filter((g) => g.status !== 'Empty');
-  const empty = summaries.filter((g) => g.status === 'Empty');
-  const allNodes = live.flatMap((g) => g.nodes);
+  const live = summary.groups.filter((g) => g.status !== 'Empty');
+  const empty = summary.groups.filter((g) => g.status === 'Empty');
+  // A disconnected node can't answer for its own CPU or memory.
+  const connected = live.flatMap((g) => g.nodes).filter((w) => !w.disconnected);
 
-  const sampled = allNodes.slice(0, USAGE_MAX_NODES).map((w) => w.id);
+  const sampled = connected.slice(0, USAGE_MAX_NODES).map((w) => w.id);
   const needsUsage = fill === 'cpu' || fill === 'mem';
   const usage = useAsync(
     async () => {
@@ -216,22 +270,36 @@ export function HostMap({
     [needsUsage, sampled.join(','), tick],
   );
 
-  const valueOf = (w: WorkerNode): number | null =>
-    fill === 'disk' ? diskPct(w) : fill === 'health' ? null : (usage.data?.get(w.id)?.[fill] ?? null);
-  const colorOf = (w: WorkerNode): string =>
-    fill === 'health' ? (nodeHealthy(w) ? 'var(--ok)' : 'var(--critical)') : pctColor(valueOf(w));
-
-  function onHover(node: WorkerNode | null, el?: Element) {
+  // Both stay the same between renders, so a hover redraws only the tooltip.
+  const usageData = usage.data;
+  const colorOf = useCallback(
+    (w: WorkerNode): string => {
+      if (fill === 'health') return nodeHealthy(w) ? 'var(--ok)' : 'var(--critical)';
+      return pctColor(fill === 'disk' ? diskPct(w) : (usageData?.get(w.id)?.[fill] ?? null));
+    },
+    [fill, usageData],
+  );
+  const onHover = useCallback((node: WorkerNode | null, el?: Element) => {
     if (!node || !el || !root.current) return setHover(null);
     const box = el.getBoundingClientRect();
     const origin = root.current.getBoundingClientRect();
     setHover({ node, x: box.left + box.width / 2 - origin.left, y: box.top - origin.top });
-  }
+  }, []);
 
   const sections = [
-    { title: 'Worker Groups', groups: live.filter((g) => g.type !== 'edge') },
-    { title: 'Edge Fleets', groups: live.filter((g) => g.type === 'edge') },
-  ].filter((sec) => sec.groups.length > 0);
+    {
+      title: 'Worker Groups',
+      noun: 'worker group',
+      groups: live.filter((g) => g.type !== 'edge'),
+      skipped: summary.skipped.workerGroups,
+    },
+    {
+      title: 'Edge Fleets',
+      noun: 'fleet',
+      groups: live.filter((g) => g.type === 'edge'),
+      skipped: summary.skipped.edgeFleets,
+    },
+  ].filter((sec) => sec.groups.length > 0 || sec.skipped.groups > 0);
   const hovered = hover && usage.data?.get(hover.node.id);
 
   return (
@@ -255,7 +323,7 @@ export function HostMap({
               </span>
               <Flag color={NO_DATA}>No data</Flag>
               {needsUsage && usage.loading && !usage.data && <span>Sampling nodes…</span>}
-              {needsUsage && allNodes.length > USAGE_MAX_NODES && <span>First {USAGE_MAX_NODES} nodes sampled</span>}
+              {needsUsage && connected.length > USAGE_MAX_NODES && <span>First {USAGE_MAX_NODES} nodes sampled</span>}
             </>
           )}
         </div>
@@ -268,8 +336,8 @@ export function HostMap({
         </div>
       </div>
 
-      {live.length === 0 ? (
-        <div className="center-state">No group has a connected node</div>
+      {sections.length === 0 ? (
+        <div className="center-state">No group has a node</div>
       ) : (
         <div className={`hm-table${showIO ? '' : ' hm-nodes-only'}`}>
           {sections.map((sec, i) => (
@@ -290,17 +358,24 @@ export function HostMap({
                   >
                     <span className="hm-group-name">{g.id}</span>
                     <Flag color={STATUS_COLOR[g.status]}>
-                      {g.status === 'Red' ? `${g.nodesDown} of ${g.nodes.length} nodes down` : STATUS_LABEL[g.status]}
+                      {g.status === 'Red'
+                        ? `${g.nodesDown.toLocaleString()} of ${g.total.toLocaleString()} nodes down`
+                        : STATUS_LABEL[g.status]}
                     </Flag>
                   </button>
-                  <div className="hm-nodes">
-                    <Honeycomb nodes={g.nodes} colorOf={colorOf} onHover={onHover} onSelect={onSelectNode} />
-                    <span className="hm-count">{g.nodes.length}</span>
-                  </div>
+                  <GroupNodes group={g} colorOf={colorOf} onHover={onHover} onSelect={onSelectNode} />
                   {showIO && <IOHealth counts={g.src} failed={g.ioFailed} />}
                   {showIO && <IOHealth counts={g.dst} failed={g.ioFailed} />}
                 </div>
               ))}
+              {sec.skipped.groups > 0 && (
+                <div className="hm-more">
+                  {sec.skipped.groups.toLocaleString()} more {sec.noun}
+                  {sec.skipped.groups === 1 ? '' : 's'}
+                  {sec.skipped.nodes > 0 && ` with ${sec.skipped.nodes.toLocaleString()} nodes`}{' '}
+                  {sec.skipped.groups === 1 ? 'is' : 'are'} not drawn here. Choose one in the group menu to see it.
+                </div>
+              )}
             </Fragment>
           ))}
         </div>
@@ -309,9 +384,9 @@ export function HostMap({
       {empty.length > 0 && (
         <div className="hm-empty">
           <span>
-            {empty.length} group{empty.length === 1 ? '' : 's'} with no connected nodes
+            {empty.length.toLocaleString()} group{empty.length === 1 ? '' : 's'} with no nodes
           </span>
-          {empty.map((g) => (
+          {empty.slice(0, EMPTY_GROUPS_MAX).map((g) => (
             <button
               key={g.id}
               className={`chip${selected === g.id ? ' active' : ''}`}
@@ -320,6 +395,7 @@ export function HostMap({
               {g.id}
             </button>
           ))}
+          {empty.length > EMPTY_GROUPS_MAX && <span>and {(empty.length - EMPTY_GROUPS_MAX).toLocaleString()} more</span>}
         </div>
       )}
 
@@ -365,7 +441,7 @@ export function GroupHealthList({
   rows: { group: string; health: string | undefined }[];
   /** Plural name of the objects, e.g. "sources". */
   noun: string;
-  /** Connected nodes per group; a group missing here has none. */
+  /** Nodes per group, where the Leader reports it; null when it reports none. */
   nodeCounts: Map<string, number> | null;
   selected: string;
   onSelectGroup: (id: string) => void;
@@ -385,7 +461,7 @@ export function GroupHealthList({
         </button>
       )}
       {list.map((g) => {
-        const noNodes = nodeCounts != null && !nodeCounts.get(g.id);
+        const noNodes = nodeCounts?.get(g.id) === 0;
         return (
           <button
             key={g.id}

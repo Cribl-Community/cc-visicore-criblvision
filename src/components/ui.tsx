@@ -128,6 +128,37 @@ export function Meter({ pct, color }: { pct: number; color?: string }) {
   );
 }
 
+// ---- Pager --------------------------------------------------------------
+/** "26–50 of 42,529" with previous / next, for a table loaded one page at a time. */
+export function Pager({
+  page,
+  pageSize,
+  total,
+  onPage,
+}: {
+  /** Zero-based page number. */
+  page: number;
+  pageSize: number;
+  total: number;
+  onPage: (page: number) => void;
+}) {
+  const first = total === 0 ? 0 : page * pageSize + 1;
+  const last = Math.min(total, (page + 1) * pageSize);
+  return (
+    <div className="pager">
+      <span>
+        {first.toLocaleString()}–{last.toLocaleString()} of {total.toLocaleString()}
+      </span>
+      <button className="btn btn-sm" disabled={page === 0} onClick={() => onPage(page - 1)}>
+        ← Previous
+      </button>
+      <button className="btn btn-sm" disabled={last >= total} onClick={() => onPage(page + 1)}>
+        Next →
+      </button>
+    </div>
+  );
+}
+
 // ---- Bar list -----------------------------------------------------------
 export function BarList({
   items,

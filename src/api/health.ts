@@ -4,7 +4,7 @@
 import type { Health, MetricRow } from './types';
 import {
   IS_DEMO,
-  apiGet,
+  fetchNodeCount,
   getInputStatus,
   getOutputStatus,
   runQuery,
@@ -85,12 +85,6 @@ export interface NodeHealthCounts {
   failing: number;
 }
 
-/** Nodes matching a Leader filter expression, counted on the Leader without listing them. */
-async function countNodes(filterExp: string): Promise<number> {
-  const res = await apiGet<{ items?: number[] }>(`/master/summary/workers?filterExp=${encodeURIComponent(filterExp)}`);
-  return res.items?.[0] ?? 0;
-}
-
 /**
  * Live per-node health of one Source or Destination. Each node's heartbeat
  * carries its own health per item in `lastMetrics`, keyed
@@ -111,9 +105,9 @@ export async function getNodeHealthCounts(
   const key = JSON.stringify(`health.${kind}s:${kind}:${type}:${id}`);
   const base = `group===${JSON.stringify(group)} && !!lastMetrics && lastMetrics[${key}] !== undefined`;
   const [total, warning, failing] = await Promise.all([
-    countNodes(base),
-    countNodes(`${base} && lastMetrics[${key}] === 1`),
-    countNodes(`${base} && lastMetrics[${key}] === 2`),
+    fetchNodeCount(base),
+    fetchNodeCount(`${base} && lastMetrics[${key}] === 1`),
+    fetchNodeCount(`${base} && lastMetrics[${key}] === 2`),
   ]);
   // The counts are separate requests, so a node changing state between them can't push healthy below zero.
   return { healthy: Math.max(0, total - warning - failing), warning, failing };

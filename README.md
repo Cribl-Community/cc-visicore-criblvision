@@ -26,7 +26,7 @@ run no Search executions and there is no external backend.
 
 | Page | What it shows |
 |---|---|
-| **Overview** | KPI tiles (data in/out, reduction, healthy nodes), a **host map** of Worker Groups and Edge Fleets — one hexagon per node, clustered by group, filled by health, CPU, memory, or disk, with each group's Source / Destination health underneath; click a group name to focus the whole app on it or a hexagon for that node's vitals — live throughput chart, Source/Destination health donuts, top sources / destinations / routes, node table |
+| **Overview** | KPI tiles (data in/out, reduction, healthy nodes), a **host map** of Worker Groups and Edge Fleets — one hexagon per node, clustered by group, filled by health, CPU, memory, or disk, with each group's Source / Destination health underneath (a group of more than 48 nodes shows a healthy / down bar and hexagons for its first down nodes); click a group name to focus the whole app on it or a hexagon for that node's vitals — live throughput chart, Source/Destination health donuts, top sources / destinations / routes, and a searchable node table loaded one page at a time |
 | **Throughput** | Bytes/events in‑out time series (toggle), dropped‑events trend, per‑group volume & reduction table |
 | **Data WP Introspection** | Events and bytes in / out over time, split by Source or by worker process, plus **CPU % by worker process** — narrow to specific Sources and Destinations with searchable dropdowns |
 | **Sizing Calculator** | Estimates the **worker processes you need** from observed throughput and a per-vCPU capacity you set (CPU type and speed) — total throughput, time spent at ≥ 90% CPU by worker process, and processes required by day |
@@ -135,7 +135,8 @@ read‑only, and the only writes are behind the Alerts page (Notification CRUD a
 alert catalog's scheduled searches):
 
 - `POST /system/metrics/query` — throughput / dropped / route / pipeline / persistent‑queue / backpressure metrics
-- `GET /master/workers`, `/master/groups` — node & group inventory (incl. committed config versions)
+- `GET /master/groups` — group inventory (incl. committed config versions and node counts)
+- `GET /master/workers`, `/master/summary/workers` — nodes, always as a count or one bounded page (never the whole list), so the app costs about the same on 50 nodes or 50,000
 - `GET /w/:wid/system/metrics` — per‑node recent CPU / memory (sparklines, host map, node panel)
 - `GET /m/:gid/system/inputs|outputs` — per‑group Source/Destination config + authoritative health
 - `GET /m/:gid/jobs` — collection & scheduled job runs (states, failed tasks, cron)

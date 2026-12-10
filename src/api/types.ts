@@ -16,6 +16,8 @@ export interface Group {
   configVersion?: string;
   /** Target Cribl version when a group upgrade is pending. */
   upgradeVersion?: string;
+  /** Nodes in the group, as the Leader counts them. Missing if the Leader doesn't report it. */
+  workerCount?: number;
 }
 
 export interface WorkerNode {

@@ -1,49 +1,62 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
-import { getWorkers, getSystemInfo, getNodeMetrics, type NodePoint } from '../api/client';
-import { Card, StatTile, Loading, ErrorBanner, HealthBadge, Meter } from '../components/ui';
+import { getSystemInfo, getNodeMetrics, type NodePoint } from '../api/client';
+import {
+  fleetIsWhole,
+  getFleetNodes,
+  getFleetVersions,
+  getNodeCounts,
+  type FleetNodes,
+  type FleetVersions,
+} from '../api/nodes';
+import { useNodePage, NODE_PAGE_SIZE } from '../hooks/useNodePage';
+import { Card, StatTile, Loading, ErrorBanner, HealthBadge, Meter, Pager } from '../components/ui';
 import { Sparkline } from '../components/charts/Sparkline';
 import { HostMap, NodeDrawer } from '../components/FleetMap';
 import { summarizeGroups } from '../lib/fleet';
 import { formatBytes, formatDuration, timeAgo } from '../lib/format';
 import type { WorkerNode } from '../api/types';
 
-// Per-node metrics are one API call each, so cap how many nodes get sparklines
-// and how far back they reach (long windows return huge sample sets).
-const MAX_SPARK_NODES = 40;
+// Per-node metrics are one API call each, so only the nodes on the current
+// table page get sparklines, and only so far back (long windows return huge
+// sample sets).
 const MAX_SPARK_RANGE_SEC = 24 * 3600;
 
-// Per-group config & software-version drift, derived from data already loaded:
-// a group is "drifting" when its nodes run more than one Cribl version, or run
-// a version different from the leader's.
+// Per-group config & software-version drift: a group is "drifting" when its
+// nodes run more than one Cribl version, or run a version different from the
+// leader's.
 interface GroupDrift {
   id: string;
   configVersion?: string;
   upgradeVersion?: string;
   nodeCount: number;
   versions: string[];
+  /** The group runs more versions than were looked up. */
+  moreVersions: boolean;
   behindLeader: boolean;
 }
 
 function computeDrift(
   groups: { id: string; configVersion?: string; upgradeVersion?: string }[],
-  nodes: WorkerNode[],
+  fleet: FleetNodes | null,
+  versionsByGroup: FleetVersions['byGroup'] | null,
   leaderVersion: string | undefined,
 ): GroupDrift[] {
   const leaderShort = leaderVersion?.split('-')[0];
   return groups
     .map((g) => {
-      const members = nodes.filter((w) => w.group === g.id);
-      const versions = [...new Set(members.map((w) => w.info.cribl?.version).filter((v): v is string => !!v))];
+      const found = versionsByGroup?.get(g.id);
+      const versions = found?.versions ?? [];
       const behindLeader =
         !!leaderShort && versions.length > 0 && versions.some((v) => v.split('-')[0] !== leaderShort);
       return {
         id: g.id,
         configVersion: g.configVersion,
         upgradeVersion: g.upgradeVersion,
-        nodeCount: members.length,
+        nodeCount: fleet?.loaded.get(g.id)?.total ?? 0,
         versions,
+        moreVersions: !!found?.more,
         behindLeader,
       };
     })
@@ -54,20 +67,28 @@ function computeDrift(
 export function Nodes() {
   const { group, setGroup, range, tick, groups } = useApp();
   const [openNode, setOpenNode] = useState<WorkerNode | null>(null);
-  const workers = useAsync(() => getWorkers(), [tick]);
   const sys = useAsync(() => getSystemInfo(), [tick]);
 
-  const nodes = useMemo(() => {
-    const all = workers.data ?? [];
-    return (group === 'all' ? all : all.filter((w) => w.group === group)).slice().sort((a, b) =>
-      (a.info.hostname ?? a.id).localeCompare(b.info.hostname ?? b.id),
-    );
-  }, [workers.data, group]);
-
-  const sparkIds = useMemo(
-    () => nodes.slice(0, MAX_SPARK_NODES).map((w) => w.id),
-    [nodes],
+  // Nodes are never loaded as one list: counts for the tiles, a bounded set per
+  // group for the map and the drift table, and one page at a time for the table.
+  const shownGroups = useMemo(() => (group === 'all' ? groups : groups.filter((g) => g.id === group)), [groups, group]);
+  const idKey = shownGroups.map((g) => g.id).join(',');
+  const counts = useAsync(() => getNodeCounts(group), [group, tick]);
+  // Tagged with the selection it was loaded for, so one group's nodes are never shown as another's.
+  const fleetLoad = useAsync(
+    async () => {
+      const nodes = await getFleetNodes(shownGroups);
+      return { idKey, nodes, versions: await getFleetVersions(group, nodes) };
+    },
+    [idKey, tick],
   );
+  const loaded = fleetLoad.data?.idKey === idKey ? fleetLoad.data : null;
+  const fleetNodes = loaded?.nodes ?? null;
+  const table = useNodePage(group, tick);
+  const nodes = table.nodes;
+
+  // A disconnected node can't answer for its own CPU or memory.
+  const sparkIds = useMemo(() => nodes.filter((w) => !w.disconnected).map((w) => w.id), [nodes]);
   const sparkRange = Math.min(range.rangeSeconds, MAX_SPARK_RANGE_SEC);
   const nodeMetrics = useAsync<Record<string, NodePoint[]>>(
     async () => {
@@ -84,30 +105,24 @@ export function Nodes() {
   );
 
   // Node health only here — Source / Destination health lives on the Overview map.
-  const fleet = useMemo(
-    () =>
-      summarizeGroups(group === 'all' ? groups : groups.filter((g) => g.id === group), workers.data ?? [], [], []),
-    [groups, group, workers.data],
-  );
+  const fleet = useMemo(() => summarizeGroups(shownGroups, fleetNodes, [], []), [shownGroups, fleetNodes]);
 
-  const healthy = nodes.filter((w) => w.status === 'healthy' && !w.disconnected).length;
-  const versions = useMemo(() => {
-    const s = new Set<string>();
-    nodes.forEach((w) => w.info.cribl?.version && s.add(w.info.cribl.version));
-    return [...s];
-  }, [nodes]);
-  const totalWP = nodes.reduce((a, w) => a + (w.workerProcesses ?? 0), 0);
+  const totalNodes = counts.data?.total;
+  const healthy = counts.data?.healthy;
+  const versions = loaded?.versions.all;
+  // Worker processes can only be added up when every node is loaded.
+  const totalWP = useMemo(() => {
+    if (!fleetNodes || !fleetIsWhole(fleetNodes)) return null;
+    let sum = 0;
+    for (const g of fleetNodes.loaded.values()) for (const w of g.nodes) sum += w.workerProcesses ?? 0;
+    return sum;
+  }, [fleetNodes]);
   const now = Date.now();
   const leader = sys.data;
 
   const drift = useMemo(
-    () =>
-      computeDrift(
-        group === 'all' ? groups : groups.filter((g) => g.id === group),
-        workers.data ?? [],
-        leader?.BUILD?.VERSION,
-      ),
-    [groups, group, workers.data, leader?.BUILD?.VERSION],
+    () => computeDrift(shownGroups, fleetNodes, loaded?.versions.byGroup ?? null, leader?.BUILD?.VERSION),
+    [shownGroups, fleetNodes, loaded, leader?.BUILD?.VERSION],
   );
   const driftingGroups = drift.filter((g) => g.versions.length > 1 || g.behindLeader);
 
@@ -133,18 +148,29 @@ export function Nodes() {
   return (
     <>
       <div className="grid grid-4">
-        <StatTile label="Nodes" value={String(nodes.length)} accent="var(--accent)" />
+        <StatTile label="Nodes" value={totalNodes?.toLocaleString() ?? '—'} accent="var(--accent)" />
         <StatTile
           label="Healthy"
-          value={`${healthy}/${nodes.length}`}
-          accent={healthy === nodes.length ? 'var(--good)' : 'var(--critical)'}
+          value={
+            totalNodes !== undefined && healthy !== undefined
+              ? `${healthy.toLocaleString()}/${totalNodes.toLocaleString()}`
+              : '—'
+          }
+          accent={healthy === totalNodes ? 'var(--good)' : 'var(--critical)'}
         />
-        <StatTile label="Worker Processes" value={String(totalWP)} accent="var(--series-in)" />
+        <StatTile
+          label="Worker Processes"
+          value={totalWP?.toLocaleString() ?? '—'}
+          accent="var(--series-in)"
+          foot={fleetNodes && totalWP === null ? <span>not added up for large groups</span> : undefined}
+        />
         <StatTile
           label="Versions"
-          value={String(versions.length)}
-          accent={versions.length > 1 ? 'var(--warning)' : 'var(--good)'}
-          foot={versions.length > 1 ? <span>version drift</span> : <span>all aligned</span>}
+          value={versions ? `${versions.versions.length}${versions.more ? '+' : ''}` : '—'}
+          accent={versions && versions.versions.length > 1 ? 'var(--warning)' : 'var(--good)'}
+          foot={
+            !versions ? undefined : versions.versions.length > 1 ? <span>version drift</span> : <span>all aligned</span>
+          }
         />
       </div>
 
@@ -185,8 +211,10 @@ export function Nodes() {
             : 'all groups aligned'
         }
       >
-        {workers.loading && !workers.data ? (
+        {fleetLoad.loading && !loaded ? (
           <Loading height={120} />
+        ) : !loaded ? (
+          <ErrorBanner message={fleetLoad.error ?? 'Could not load nodes'} />
         ) : drift.length === 0 ? (
           <div className="center-state">No groups with connected nodes for this selection</div>
         ) : (
@@ -208,7 +236,7 @@ export function Nodes() {
                   return (
                     <tr key={g.id}>
                       <td className="id-cell">{g.id}</td>
-                      <td className="num">{g.nodeCount}</td>
+                      <td className="num">{g.nodeCount.toLocaleString()}</td>
                       <td className="mono muted">{g.configVersion?.slice(0, 9) ?? '—'}</td>
                       <td>
                         {g.versions.length === 0 ? (
@@ -224,6 +252,7 @@ export function Nodes() {
                             </span>
                           ))
                         )}
+                        {g.moreVersions && <span className="muted"> and more</span>}
                       </td>
                       <td>
                         {mixed ? (
@@ -244,12 +273,14 @@ export function Nodes() {
         )}
       </Card>
 
-      <Card title="Node Map" note="one hexagon per node · click one for its detail">
-        {workers.loading && !workers.data ? (
+      <Card title="Node Map" note="a hexagon per node · click one for its detail">
+        {fleetLoad.loading && !loaded ? (
           <Loading height={140} />
+        ) : !loaded ? (
+          <ErrorBanner message={fleetLoad.error ?? 'Could not load nodes'} />
         ) : (
           <HostMap
-            summaries={fleet}
+            summary={fleet}
             selected={group}
             onSelectGroup={setGroup}
             onSelectNode={setOpenNode}
@@ -259,15 +290,29 @@ export function Nodes() {
         )}
       </Card>
 
-      <Card title="Worker & Edge Nodes">
-        {workers.loading && !workers.data ? (
+      <Card
+        title="Worker & Edge Nodes"
+        right={
+          <input
+            className="select search-field"
+            placeholder="Search hostname or id…"
+            value={table.search}
+            onChange={(e) => table.setSearch(e.target.value)}
+            style={{ width: 200 }}
+          />
+        }
+      >
+        {table.firstLoad ? (
           <Loading />
-        ) : workers.error ? (
-          <ErrorBanner message={workers.error} />
-        ) : nodes.length === 0 ? (
-          <div className="center-state">No connected nodes for this selection</div>
+        ) : table.error && nodes.length === 0 ? (
+          <ErrorBanner message={table.error} />
+        ) : table.total === 0 ? (
+          <div className="center-state">
+            {table.search.trim() ? 'No nodes match this search' : 'No connected nodes for this selection'}
+          </div>
         ) : (
-          <div className="table-wrap">
+          <>
+          <div className={`table-wrap${table.loading ? ' loading' : ''}`}>
             <table className="data">
               <thead>
                 <tr>
@@ -329,6 +374,8 @@ export function Nodes() {
               </tbody>
             </table>
           </div>
+          <Pager page={table.page} pageSize={NODE_PAGE_SIZE} total={table.total} onPage={table.setPage} />
+          </>
         )}
       </Card>
 

@@ -182,14 +182,61 @@ export async function runQuery(q: MetricQuery): Promise<MetricRow[]> {
 // High-level, semantic data access (each has a demo fallback)
 // ---------------------------------------------------------------------------
 
+/** Every group, each with how many nodes it has (`workerCount`). */
 export async function getGroups(): Promise<Group[]> {
-  if (IS_DEMO) return (await fixtures()).groups.items;
-  return (await apiGet<{ items: Group[] }>('/master/groups')).items;
+  if (IS_DEMO) {
+    const f = await fixtures();
+    return f.groups.items.map((g) => ({
+      ...g,
+      workerCount: f.workers.items.filter((w) => w.group === g.id).length,
+    }));
+  }
+  // The Leader only reports workerCount for every group when asked for it.
+  return (await apiGet<{ items: Group[] }>('/master/groups?fields=workerCount')).items;
 }
 
-export async function getWorkers(): Promise<WorkerNode[]> {
-  if (IS_DEMO) return (await fixtures()).workers.items;
-  return (await apiGet<{ items: WorkerNode[] }>('/master/workers')).items;
+// Worker and Edge Nodes are only ever read as a count or as one bounded page.
+// The whole list is about 2.4 KB per node: over 100 MB on a Leader with 45,000
+// Edge Nodes, which is enough to stall the browser and the Leader's API.
+
+/** The demo deployment's nodes (demo mode only). */
+export async function demoWorkers(): Promise<WorkerNode[]> {
+  return (await fixtures()).workers.items;
+}
+
+export interface NodePage {
+  items: WorkerNode[];
+  /** Nodes that match in total, of which `items` is one page. */
+  total: number;
+}
+
+/** How many nodes match a Leader filter expression ('' matches every node). */
+export async function fetchNodeCount(filterExp: string): Promise<number> {
+  const qs = filterExp ? `?filterExp=${encodeURIComponent(filterExp)}` : '';
+  const res = await apiGet<{ items?: number[] }>(`/master/summary/workers${qs}`);
+  return res.items?.[0] ?? 0;
+}
+
+/**
+ * One page of the nodes that match a Leader filter expression ('' matches
+ * every node), in the order of `sortExp` when given.
+ */
+export async function fetchNodes(
+  filterExp: string,
+  page: { limit: number; offset?: number; sortExp?: string },
+): Promise<NodePage> {
+  // Never 0: the Leader reads limit=0 as "no limit" and sends every node.
+  const limit = Math.max(1, Math.floor(page.limit));
+  const params = [`limit=${limit}`];
+  if (page.offset) params.push(`offset=${Math.max(0, Math.floor(page.offset))}`);
+  if (filterExp) params.push(`filterExp=${encodeURIComponent(filterExp)}`);
+  if (page.sortExp) params.push(`sortExp=${encodeURIComponent(page.sortExp)}`);
+  const res = await apiGet<{ items?: WorkerNode[]; totalCount?: number }>(`/master/workers?${params.join('&')}`);
+  const items = (res.items ?? []).slice(0, limit);
+  if (typeof res.totalCount === 'number') return { items, total: res.totalCount };
+  // A Leader that doesn't report the total: a short page is the whole match,
+  // a full one needs counting.
+  return { items, total: items.length < limit && !page.offset ? items.length : await fetchNodeCount(filterExp) };
 }
 
 export async function getSystemInfo(): Promise<SystemInfo | null> {
@@ -1736,9 +1783,9 @@ export async function getIOLogs(
       ],
     };
   }
-  const nodes = (await getWorkers())
-    .filter((w) => w.group === group && !w.disconnected)
-    .slice(0, IO_LOG_MAX_NODES);
+  const { items: nodes } = await fetchNodes(`group===${JSON.stringify(group)} && !disconnected`, {
+    limit: IO_LOG_MAX_NODES,
+  });
   const now = Math.floor(Date.now() / 1000);
   const tag = `${kind}:${id}`;
   // Matches the line's channel ("input:foo") and ids derived from it ("input:foo:…").
