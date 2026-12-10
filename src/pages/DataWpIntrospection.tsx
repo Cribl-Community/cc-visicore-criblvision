@@ -109,8 +109,8 @@ export function DataWpIntrospection() {
   // Sources filter only maps onto the in-charts when they're split by input —
   // worker-process ids aren't the same dimension, so the filter is a no-op
   // (and greyed out) while split by worker process.
-  const srcInclude = srcSel ? [...srcSel] : undefined;
-  const destInclude = destSel ? [...destSel] : undefined;
+  const srcInclude = useMemo(() => (srcSel ? [...srcSel] : undefined), [srcSel]);
+  const destInclude = useMemo(() => (destSel ? [...destSel] : undefined), [destSel]);
   const byWp = splitBy === 'cribl_wp';
 
   const outEventSeries = useMemo(

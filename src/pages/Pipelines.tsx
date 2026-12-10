@@ -21,7 +21,7 @@ export function Pipelines() {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'eventsIn', dir: -1 });
 
-  const rows = stats.data ?? [];
+  const rows = useMemo(() => stats.data ?? [], [stats.data]);
   const totalIn = rows.reduce((a, r) => a + r.eventsIn, 0);
   const totalDropped = rows.reduce((a, r) => a + r.dropped, 0);
   const totalErrors = rows.reduce((a, r) => a + r.errors, 0);
