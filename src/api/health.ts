@@ -83,14 +83,17 @@ export interface NodeHealthCounts {
   healthy: number;
   warning: number;
   failing: number;
+  /** Failing nodes that sent no data at all in their last heartbeat, as a firewall block would. */
+  failingNoData: number;
 }
 
 /**
  * Live per-node health of one Source or Destination. Each node's heartbeat
  * carries its own health per item in `lastMetrics`, keyed
  * "health.outputs:output:<type>:<id>" (0 healthy, 1 warning, 2 failing), the
- * same value the Edge Nodes page filters on. Three count calls, run only when
- * a row is opened; all zero means no node reports the item.
+ * same value the Edge Nodes page filters on. A failing node whose node-wide
+ * `total.out_bytes` is not above zero delivered nothing anywhere. Four count
+ * calls, run only when a row is opened; all zero means no node reports the item.
  */
 export async function getNodeHealthCounts(
   kind: 'input' | 'output',
@@ -100,15 +103,16 @@ export async function getNodeHealthCounts(
 ): Promise<NodeHealthCounts> {
   if (IS_DEMO) {
     await new Promise((r) => setTimeout(r, 400));
-    return { healthy: 37, warning: 2, failing: 1 };
+    return { healthy: 37, warning: 2, failing: 3, failingNoData: 1 };
   }
   const key = JSON.stringify(`health.${kind}s:${kind}:${type}:${id}`);
   const base = `group===${JSON.stringify(group)} && !!lastMetrics && lastMetrics[${key}] !== undefined`;
-  const [total, warning, failing] = await Promise.all([
+  const [total, warning, failing, failingNoData] = await Promise.all([
     fetchNodeCount(base),
     fetchNodeCount(`${base} && lastMetrics[${key}] === 1`),
     fetchNodeCount(`${base} && lastMetrics[${key}] === 2`),
+    fetchNodeCount(`${base} && lastMetrics[${key}] === 2 && !(lastMetrics["total.out_bytes"] > 0)`),
   ]);
   // The counts are separate requests, so a node changing state between them can't push healthy below zero.
-  return { healthy: Math.max(0, total - warning - failing), warning, failing };
+  return { healthy: Math.max(0, total - warning - failing), warning, failing, failingNoData: Math.min(failing, failingNoData) };
 }
