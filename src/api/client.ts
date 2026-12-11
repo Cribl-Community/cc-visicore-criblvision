@@ -15,6 +15,13 @@ import type {
   WorkerNode,
 } from './types';
 import { limitedFetch } from './limiter';
+import { DEMO_LICENSE_QUOTA, demoIds, demoNodePoints, demoNodeThroughput, demoSplitRows, demoWorkerProcessRows } from './demo/series';
+import { DEMO_PQ, DEMO_PQ_SOURCES, demoPipelineRows, demoPipelineStats, demoPQSeries, demoPQStatsFrom, demoRouteRows } from './demo/flows';
+import { demoNotificationTargets, DEMO_TARGETS_KEY, loadDemoAlerts, loadDemoSearchAlerts, loadDemoTargets, saveDemoAlerts, saveDemoSearchAlerts } from './demo/alerts';
+import { demoJobErrors, demoJobs } from './demo/jobs';
+import { demoIOLogs, demoLogEntries } from './demo/logs';
+import { demoCommitDetail, demoCommitHistory } from './demo/commits';
+export { demoWorkers } from './demo/series';
 
 export interface CriblUser {
   id: string;
@@ -136,7 +143,7 @@ interface Fixtures {
 }
 
 let fixturesPromise: Promise<Fixtures> | null = null;
-function fixtures(): Promise<Fixtures> {
+export function fixtures(): Promise<Fixtures> {
   if (!fixturesPromise) {
     fixturesPromise = fetch(`${import.meta.env.BASE_URL}fixtures.json`).then((r) => {
       if (!r.ok) throw new Error('Unable to load demo fixtures');
@@ -198,11 +205,6 @@ export async function getGroups(): Promise<Group[]> {
 // Worker and Edge Nodes are only ever read as a count or as one bounded page.
 // The whole list is about 2.4 KB per node: over 100 MB on a Leader with 45,000
 // Edge Nodes, which is enough to stall the browser and the Leader's API.
-
-/** The demo deployment's nodes (demo mode only). */
-export async function demoWorkers(): Promise<WorkerNode[]> {
-  return (await fixtures()).workers.items;
-}
 
 export interface NodePage {
   items: WorkerNode[];
@@ -366,39 +368,6 @@ export async function getGroupTotals(rangeSeconds: number): Promise<MetricRow[]>
 // Thruput introspection — per-destination, per-source/worker-process series
 // ---------------------------------------------------------------------------
 
-function demoSeededJitter(seed: string, end: number): number {
-  let h = 0;
-  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) % 997;
-  return 0.75 + 0.5 * Math.abs(Math.sin(end / 977 + h));
-}
-
-/** Synthetic per-bucket rows split by `dim`, one ramping rate per id. */
-function demoSplitRows(
-  ids: string[],
-  dim: string,
-  rangeSeconds: number,
-  bucketSeconds: number,
-  perSecBase: number,
-  alias: string,
-): MetricRow[] {
-  const nowSec = Math.floor(Date.now() / 1000);
-  const rows: MetricRow[] = [];
-  ids.forEach((id, idx) => {
-    const rate = perSecBase * (0.35 + ((idx + 1) / ids.length) * 0.9);
-    for (let end = nowSec; end > nowSec - rangeSeconds; end -= bucketSeconds) {
-      const v = Math.max(0, Math.round(rate * bucketSeconds * demoSeededJitter(id, end)));
-      rows.push({ starttime: end - bucketSeconds, endtime: end, [dim]: id, [alias]: v });
-    }
-  });
-  return rows;
-}
-
-async function demoIds(dim: 'input' | 'output'): Promise<string[]> {
-  const f = await fixtures();
-  const rows = dim === 'input' ? f.topSourcesDefault : f.topDestsDefault;
-  return [...new Set(rows.map((r) => String(r[dim] ?? '')))].filter(Boolean);
-}
-
 /** Events-out time series split by destination (output). */
 export async function getOutEventsByOutput(
   group: string | 'all',
@@ -497,32 +466,6 @@ async function fetchWorkerProcessRow(nodeId: string, wp: number, rangeSeconds: n
   return rows;
 }
 
-function demoWorkerProcessRows(wpCount: number, rangeSeconds: number, bucketSeconds: number): MetricRow[] {
-  const nowSec = Math.floor(Date.now() / 1000);
-  const rows: MetricRow[] = [];
-  for (let wp = 0; wp < wpCount; wp++) {
-    const id = `w${wp}`;
-    let h = 0;
-    for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997;
-    const evRate = 35 * (0.35 + ((wp + 1) / wpCount) * 0.9);
-    const cpuBase = 12 + (h % 40) + wp * 3;
-    for (let end = nowSec; end > nowSec - rangeSeconds; end -= bucketSeconds) {
-      const jitter = demoSeededJitter(id, end);
-      const wave = Math.sin(end / 1800 + h) * 9 + Math.sin(end / 300 + h * 2) * 4;
-      const events = Math.max(0, Math.round(evRate * bucketSeconds * jitter));
-      rows.push({
-        starttime: end,
-        endtime: end,
-        cribl_wp: id,
-        events,
-        bytes: Math.round(events * 1400),
-        cpu: Math.min(99, Math.max(1, cpuBase + wave)),
-      });
-    }
-  }
-  return rows;
-}
-
 /**
  * Per-worker-process rows (events-in, bytes-in, CPU%) for one node's worker
  * processes — surfaces uneven load across processes (one pinned near 100%
@@ -559,37 +502,6 @@ export interface OutputPQStat {
   backpressureNow: boolean;
   /** Number of time buckets in the window where backpressure was engaged. */
   backpressureBuckets: number;
-}
-
-// Demo backpressure/PQ profiles keyed by `${group}::${outputId}` — one output
-// currently backpressured with a deep PQ, one that recovered earlier.
-const DEMO_PQ: Record<string, { pqBytes: number; peak: number; now: boolean; buckets: number }> = {
-  'default::AIO_Splunk': { pqBytes: 3.2 * 1024 ** 3, peak: 4.1 * 1024 ** 3, now: true, buckets: 9 },
-  'defaultHybrid::archive-lake': { pqBytes: 0, peak: 1.4 * 1024 ** 3, now: false, buckets: 3 },
-};
-
-// Source-side PQ demo: one source spooling to disk while its pipeline backs up.
-const DEMO_PQ_SOURCES: Record<string, { pqBytes: number; peak: number; now: boolean; buckets: number }> = {
-  'default::in_syslog_tls': { pqBytes: 640 * 1024 ** 2, peak: 1.1 * 1024 ** 3, now: true, buckets: 5 },
-};
-
-function demoPQStatsFrom(
-  table: Record<string, { pqBytes: number; peak: number; now: boolean; buckets: number }>,
-  group: string | 'all',
-): OutputPQStat[] {
-  return Object.entries(table)
-    .map(([key, v]) => {
-      const [g, id] = key.split('::');
-      return {
-        id,
-        group: g,
-        pqBytes: v.pqBytes,
-        pqPeakBytes: v.peak,
-        backpressureNow: v.now,
-        backpressureBuckets: v.buckets,
-      };
-    })
-    .filter((s) => group === 'all' || s.group === group);
 }
 
 /**
@@ -678,30 +590,6 @@ export async function getInputPQStats(
   return getPQStatsByDim('input', group, rangeSeconds, bucketSeconds);
 }
 
-// Demo PQ-size-over-time profiles: the backpressured entry ramps up toward
-// its peak (the "PQ growing = destination can't keep up" signal this
-// dashboard exists to catch); the recovered one decays back toward zero.
-function demoPQSeries(
-  dim: 'input' | 'output',
-  group: string | 'all',
-  rangeSeconds: number,
-  bucketSeconds: number,
-): MetricRow[] {
-  const table = dim === 'output' ? DEMO_PQ : DEMO_PQ_SOURCES;
-  const entries = Object.entries(table).filter(([key]) => group === 'all' || key.startsWith(`${group}::`));
-  const nowSec = Math.floor(Date.now() / 1000);
-  const rows: MetricRow[] = [];
-  for (const [key, v] of entries) {
-    const [g, id] = key.split('::');
-    for (let end = nowSec; end > nowSec - rangeSeconds; end -= bucketSeconds) {
-      const frac = 1 - (nowSec - end) / rangeSeconds; // 0 at window start -> 1 now
-      const val = v.now ? v.peak * Math.min(1, frac * 1.15) : v.peak * Math.max(0, 1 - frac * 1.4);
-      rows.push({ starttime: end - bucketSeconds, endtime: end, [dim]: id, __worker_group: g, pqBytes: Math.max(0, val) });
-    }
-  }
-  return rows;
-}
-
 /** Raw per-bucket PQ-size rows split by input or output, for the size-over-time chart. */
 export async function getPQSeriesByDim(
   dim: 'input' | 'output',
@@ -741,26 +629,6 @@ function entryVal(e: RawNodeEntry, key: string): number | null {
   return typeof v === 'number' ? v : null;
 }
 
-function demoNodePoints(nodeId: string, rangeSeconds: number): NodePoint[] {
-  // Deterministic per node: hash the id into a base load profile.
-  let h = 0;
-  for (const c of nodeId) h = (h * 31 + c.charCodeAt(0)) % 997;
-  const baseCpu = 12 + (h % 45);
-  const baseMem = 35 + (h % 40);
-  const nowSec = Math.floor(Date.now() / 1000);
-  const stepSec = Math.max(60, Math.floor(rangeSeconds / 48));
-  const out: NodePoint[] = [];
-  for (let t = nowSec - rangeSeconds; t <= nowSec; t += stepSec) {
-    const wave = Math.sin(t / 1800 + h) * 8 + Math.sin(t / 300 + h * 2) * 4;
-    out.push({
-      t: t * 1000,
-      cpu: Math.min(98, Math.max(1, baseCpu + wave)),
-      memPct: Math.min(97, Math.max(5, baseMem + wave / 2)),
-    });
-  }
-  return out;
-}
-
 /**
  * CPU / memory history for one worker or edge node from the per-node system
  * metrics endpoint (the aggregated metrics query has no per-node dimension).
@@ -792,21 +660,6 @@ export interface NodeThroughputPoint {
   t: number;
   inBytes: number;
   outBytes: number;
-}
-
-function demoNodeThroughput(nodeId: string, rangeSeconds: number): NodeThroughputPoint[] {
-  let h = 0;
-  for (const c of nodeId) h = (h * 31 + c.charCodeAt(0)) % 997;
-  const baseInBps = 400_000 + (h % 900_000);
-  const nowSec = Math.floor(Date.now() / 1000);
-  const stepSec = Math.max(60, Math.floor(rangeSeconds / 48));
-  const out: NodeThroughputPoint[] = [];
-  for (let t = nowSec - rangeSeconds; t <= nowSec; t += stepSec) {
-    const wave = 0.55 + 0.45 * Math.abs(Math.sin(t / 5400 + h));
-    const inBps = baseInBps * wave;
-    out.push({ t: t * 1000, inBytes: inBps * stepSec, outBytes: inBps * stepSec * 0.65 });
-  }
-  return out;
 }
 
 /**
@@ -844,7 +697,7 @@ export async function getNodeThroughput(nodeId: string, rangeSeconds: number): P
  * or null when the license reports no quota.
  */
 export async function getLicenseQuota(): Promise<number | null> {
-  if (IS_DEMO) return 20 * 1024 ** 3; // 20 GB/day pairs with the demo usage data
+  if (IS_DEMO) return DEMO_LICENSE_QUOTA;
   const r = await apiGet<{ items?: { id?: string; quota?: number }[] }>('/system/licenses');
   const items = r.items ?? [];
   const total = items.find((i) => i.id === '_TOTAL_') ?? items[0];
@@ -854,61 +707,6 @@ export async function getLicenseQuota(): Promise<number | null> {
 // ---------------------------------------------------------------------------
 // Route health
 // ---------------------------------------------------------------------------
-
-// Demo mode has no captured route metrics, so synthesize per-route samples:
-// steady senders plus a couple that went quiet, mirroring what the live
-// query returns. `silentSeconds` is how long ago the route stopped reporting.
-const DEMO_ROUTES = [
-  { route: 'default', group: 'default', eps: 1400, Bps: 980_000 },
-  { route: 'syslog-to-s3', group: 'default', eps: 620, Bps: 710_000 },
-  { route: 'firewall-archive', group: 'default', eps: 240, Bps: 380_000, silentSeconds: 3.4 * 3600 },
-  { route: 'metrics-to-prometheus', group: 'defaultHybrid', eps: 900, Bps: 120_000 },
-  { route: 'win-events', group: 'Windows_Fleet', eps: 310, Bps: 240_000, silentSeconds: 75 * 60 },
-  { route: 'nessus-scans', group: 'tenable', eps: 45, Bps: 90_000 },
-  { route: 'linux-journald', group: 'Linux_Fleet', eps: 150, Bps: 60_000 },
-];
-
-// Reduction factor per demo route (a filter/sampling step inside the route
-// itself, distinct from a downstream pipeline's own reduction) — mirrors the
-// Splunk dashboard's Route mode, which reports both in and out for routes
-// (unlike pipelines, which only report event counts, no bytes, in core metrics).
-const DEMO_ROUTE_REDUCTION: Record<string, number> = {
-  default: 0,
-  'syslog-to-s3': 0.08,
-  'firewall-archive': 0.42,
-  'metrics-to-prometheus': 0,
-  'win-events': 0.15,
-  'nessus-scans': 0,
-  'linux-journald': 0.05,
-};
-
-function demoRouteRows(group: string | 'all', rangeSeconds: number, bucketSeconds: number): MetricRow[] {
-  const nowSec = Math.floor(Date.now() / 1000);
-  const rows: MetricRow[] = [];
-  for (const r of DEMO_ROUTES) {
-    if (group !== 'all' && r.group !== group) continue;
-    const silent = r.silentSeconds ?? 0;
-    const reduction = 1 - (DEMO_ROUTE_REDUCTION[r.route] ?? 0);
-    for (let end = nowSec; end > nowSec - rangeSeconds; end -= bucketSeconds) {
-      if (nowSec - end < silent) continue; // the route's silent tail: no rows
-      const jitter = 0.75 + 0.5 * Math.abs(Math.sin(end / 977 + r.route.length));
-      const eventsIn = Math.round(r.eps * bucketSeconds * jitter);
-      const bytesIn = Math.round(r.Bps * bucketSeconds * jitter);
-      rows.push({
-        starttime: end - bucketSeconds,
-        endtime: end,
-        route: r.route,
-        name: r.route,
-        __worker_group: r.group,
-        eventsIn,
-        bytesIn,
-        eventsOut: Math.round(eventsIn * reduction),
-        bytesOut: Math.round(bytesIn * reduction),
-      });
-    }
-  }
-  return rows;
-}
 
 /**
  * Per-route throughput samples (split by route + worker group), bucketed by
@@ -1070,26 +868,6 @@ export interface PipelineStat {
   errors: number;
 }
 
-// Demo pipelines: mostly clean, one dropping heavily (a filter pipeline), one erroring.
-const DEMO_PIPELINES = [
-  { id: 'passthru', group: 'default', eps: 1200, dropPct: 0, errPct: 0 },
-  { id: 'syslog-clean', group: 'default', eps: 640, dropPct: 0.35, errPct: 0 },
-  { id: 'firewall-filter', group: 'default', eps: 410, dropPct: 0.82, errPct: 0 },
-  { id: 'win-events-shape', group: 'Windows_Fleet', eps: 300, dropPct: 0.12, errPct: 0.03 },
-  { id: 'metrics-rollup', group: 'defaultHybrid', eps: 900, dropPct: 0.55, errPct: 0 },
-  { id: 'vectra-enrich', group: 'default', eps: 260, dropPct: 0.05, errPct: 0.11 },
-  { id: 'journald-trim', group: 'Linux_Fleet', eps: 150, dropPct: 0.4, errPct: 0 },
-];
-
-function demoPipelineStats(group: string | 'all', rangeSeconds: number): PipelineStat[] {
-  return DEMO_PIPELINES.filter((p) => group === 'all' || p.group === group).map((p) => {
-    const evIn = Math.round(p.eps * rangeSeconds);
-    const dropped = Math.round(evIn * p.dropPct);
-    const errors = Math.round(evIn * p.errPct);
-    return { id: p.id, group: p.group, eventsIn: evIn, eventsOut: evIn - dropped - errors, dropped, errors };
-  });
-}
-
 /** Per-pipeline event totals (in/out/dropped/errors) over the window. */
 export async function getPipelineStats(
   group: string | 'all',
@@ -1124,27 +902,6 @@ export async function getPipelineStats(
   return [...acc.values()].sort((a, b) => b.eventsIn - a.eventsIn);
 }
 
-function demoPipelineRows(group: string | 'all', rangeSeconds: number, bucketSeconds: number): MetricRow[] {
-  const nowSec = Math.floor(Date.now() / 1000);
-  const rows: MetricRow[] = [];
-  for (const p of DEMO_PIPELINES) {
-    if (group !== 'all' && p.group !== group) continue;
-    for (let end = nowSec; end > nowSec - rangeSeconds; end -= bucketSeconds) {
-      const jitter = 0.75 + 0.5 * Math.abs(Math.sin(end / 977 + p.id.length));
-      const eventsIn = Math.round(p.eps * bucketSeconds * jitter);
-      rows.push({
-        starttime: end - bucketSeconds,
-        endtime: end,
-        id: p.id,
-        __worker_group: p.group,
-        eventsIn,
-        eventsOut: Math.round(eventsIn * (1 - p.dropPct - p.errPct)),
-      });
-    }
-  }
-  return rows;
-}
-
 /**
  * Per-pipeline event I/O samples (split by pipeline + worker group), bucketed
  * by `bucketSeconds` — pipelines don't report byte metrics in core internal
@@ -1172,43 +929,6 @@ export async function getPipelineSeries(
 
 export type JobWithGroup = CollectionJob & { group: string };
 
-function demoJobs(): JobWithGroup[] {
-  const nowMs = Date.now();
-  const mk = (
-    n: number,
-    collector: string,
-    group: string,
-    state: string,
-    failed: number,
-    finished: number,
-    opts: { cron?: string; events?: number; bytes?: number } = {},
-  ): JobWithGroup => ({
-    id: `${Math.floor(nowMs / 1000) - n * 300}.${1000 + n}.${opts.cron ? 'scheduled' : 'adhoc'}.${collector}`,
-    group,
-    args: {
-      id: collector,
-      type: 'collection',
-      collector: { type: 'rest' },
-      ...(opts.cron ? { schedule: { cronSchedule: opts.cron, enabled: true } } : {}),
-    },
-    status: { state },
-    stats: {
-      tasks: { finished, failed, cancelled: 0, inFlight: state === 'running' ? 1 : 0, count: finished + failed },
-      state: { initializing: nowMs - n * 300_000, finished: state === 'finished' ? nowMs - n * 300_000 + 45_000 : 0 },
-      collectedEvents: opts.events ?? 0,
-      collectedBytes: opts.bytes ?? 0,
-    },
-  });
-  return [
-    mk(1, 'sailpoint-identity-sync', 'default', 'finished', 0, 4, { cron: '*/5 * * * *', events: 1840, bytes: 2.1e6 }),
-    mk(2, 'webex-audit-pull', 'default', 'finished', 1, 1, { cron: '*/5 * * * *', events: 220, bytes: 4.4e5 }),
-    mk(3, 's3-replay-window', 'default', 'running', 0, 2, { events: 51000, bytes: 8.2e7 }),
-    mk(4, 'sailpoint-identity-sync', 'default', 'finished', 0, 4, { cron: '*/5 * * * *', events: 1795, bytes: 2.0e6 }),
-    mk(5, 'tenable-scan-results', 'tenable', 'failed', 2, 0, { cron: '0 * * * *' }),
-    mk(6, 'webex-audit-pull', 'default', 'finished', 0, 2, { cron: '*/5 * * * *', events: 305, bytes: 6.1e5 }),
-  ];
-}
-
 /** Collection/scheduled job instances across groups, newest first. */
 export async function getJobs(groupIds: string[]): Promise<JobWithGroup[]> {
   if (IS_DEMO) return demoJobs();
@@ -1229,23 +949,7 @@ export async function getJobs(groupIds: string[]): Promise<JobWithGroup[]> {
  * one failed task and an array when several tasks failed; normalize to a list.
  */
 export async function getJobErrors(group: string, jobId: string): Promise<JobError[]> {
-  if (IS_DEMO) {
-    if (!jobId.includes('tenable-scan-results')) return [];
-    return [
-      {
-        timestamp: Date.now() - 12 * 60_000,
-        taskId: 'discover',
-        error: {
-          name: 'FatalTaskError',
-          message: 'encountered fatal task error',
-          reason: {
-            message:
-              'Discover failed: request to https://cloud.tenable.com/scans returned 401 Unauthorized — check the collector credentials.',
-          },
-        },
-      },
-    ];
-  }
+  if (IS_DEMO) return demoJobErrors(jobId);
   const res = await apiGet<JobError | JobError[] | { items?: JobError[] }>(
     `/m/${encodeURIComponent(group)}/jobs/${encodeURIComponent(jobId)}/errors`,
   );
@@ -1262,76 +966,9 @@ export async function getJobErrors(group: string, jobId: string): Promise<JobErr
 
 export type NotificationWithGroup = CriblNotification & { group: string };
 
-const DEMO_ALERTS_KEY = 'criblvision-demo-alerts';
-
-function loadDemoAlerts(): NotificationWithGroup[] {
-  try {
-    const raw = localStorage.getItem(DEMO_ALERTS_KEY);
-    if (raw) return JSON.parse(raw) as NotificationWithGroup[];
-  } catch {
-    /* fall through to seed */
-  }
-  return [
-    {
-      id: 'criblvision-unhealthy-to-splunk',
-      group: 'default',
-      condition: 'unhealthy-dest',
-      disabled: false,
-      targets: ['system_email'],
-      conf: { name: 'to-splunk-dev', timeWindow: '300s', notifyOnResolution: true },
-      targetConfigs: [
-        {
-          id: 'system_email',
-          conf: { subject: '[CriblVision] to-splunk-dev unhealthy', emailRecipient: { to: 'ops@example.com' } },
-        },
-      ],
-    },
-    {
-      id: 'criblvision-nodata-win-events',
-      group: 'Windows_Fleet',
-      condition: 'no-data',
-      disabled: true,
-      targets: ['system_email'],
-      conf: { name: 'win-data-gen', timeWindow: '15m', notifyOnResolution: true },
-      targetConfigs: [
-        {
-          id: 'system_email',
-          conf: { subject: '[CriblVision] win-data-gen silent', emailRecipient: { to: 'ops@example.com' } },
-        },
-      ],
-    },
-  ];
-}
-
-function saveDemoAlerts(items: NotificationWithGroup[]): void {
-  try {
-    localStorage.setItem(DEMO_ALERTS_KEY, JSON.stringify(items));
-  } catch {
-    /* demo persistence is best-effort */
-  }
-}
-
-const DEMO_TARGETS_KEY = 'criblvision-demo-targets';
-
-function loadDemoTargets(): NotificationTarget[] {
-  try {
-    const raw = localStorage.getItem(DEMO_TARGETS_KEY);
-    if (raw) return JSON.parse(raw) as NotificationTarget[];
-  } catch {
-    /* fall through */
-  }
-  return [];
-}
-
 /** Configured notification targets (email, in-product bulletin, webhooks…). */
 export async function getNotificationTargets(): Promise<NotificationTarget[]> {
-  if (IS_DEMO) {
-    return [
-      { id: 'system_email', type: 'smtp', status: { health: 'Green', metrics: { totalSent: 7, errorCnt: 0 } } },
-      { id: 'system_notifications', type: 'bulletin_message', status: { health: 'Green' } },
-      ...loadDemoTargets(),
-    ];
-  }
+  if (IS_DEMO) return demoNotificationTargets();
   return (await apiGet<{ items?: NotificationTarget[] }>('/notification-targets')).items ?? [];
 }
 
@@ -1412,57 +1049,6 @@ export async function deleteNotification(group: string, id: string): Promise<voi
 
 // Search endpoints always run in the default_search group.
 const SAVED_SEARCHES = '/m/default_search/search/saved';
-
-const DEMO_SEARCH_ALERTS_KEY = 'criblvision-demo-search-alerts';
-
-function loadDemoSearchAlerts(): SavedSearch[] {
-  try {
-    const raw = localStorage.getItem(DEMO_SEARCH_ALERTS_KEY);
-    if (raw) return JSON.parse(raw) as SavedSearch[];
-  } catch {
-    /* fall through to seed */
-  }
-  return [
-    {
-      id: 'worker_cpu_high',
-      name: 'P2 - Worker CPU load high',
-      description: 'Load average above 4 on any worker node',
-      query: 'dataset="cribl_metrics" | where metric == "system.load_avg" and value > 4.0',
-      earliest: '-1h',
-      latest: 'now',
-      schedule: {
-        enabled: true,
-        cronSchedule: '*/15 * * * *',
-        tz: 'UTC',
-        notifications: {
-          disabled: false,
-          items: [
-            {
-              id: 'worker_cpu_high_notification_1',
-              condition: 'search',
-              targets: ['system_email'],
-              conf: { triggerType: 'resultsCount', triggerComparator: '>', triggerCount: 0 },
-              targetConfigs: [
-                {
-                  id: 'system_email',
-                  conf: { subject: '[P2] Worker CPU load high', emailRecipient: { to: 'ops@example.com' } },
-                },
-              ],
-            },
-          ],
-        },
-      },
-    },
-  ];
-}
-
-function saveDemoSearchAlerts(items: SavedSearch[]): void {
-  try {
-    localStorage.setItem(DEMO_SEARCH_ALERTS_KEY, JSON.stringify(items));
-  } catch {
-    /* demo persistence is best-effort */
-  }
-}
 
 /** Deep link to the saved searches list in the Cribl Search UI ('' in demo mode). */
 export function savedSearchesLink(): string {
@@ -1633,8 +1219,6 @@ export interface LogEntry {
   raw: Record<string, unknown>;
 }
 
-const LOG_LEVELS = ['error', 'warn', 'info', 'debug', 'silly'] as const;
-
 function strField(v: unknown): string | undefined {
   return typeof v === 'string' && v.length > 0 ? v : undefined;
 }
@@ -1665,53 +1249,6 @@ function parseLogEvent(e: Record<string, unknown>): LogEntry | null {
     reason,
     raw: e,
   };
-}
-
-const DEMO_LOG_MESSAGES: Record<string, { level: string; channel: string; message: string; reason?: string; weight: number }[]> = {
-  error: [
-    { level: 'error', channel: 'outputs', message: 'Failed to send to destination', reason: 'connect ECONNREFUSED 10.0.4.21:9997', weight: 6 },
-    { level: 'error', channel: 'inputs', message: 'TLS handshake failed', reason: 'unable to verify the first certificate', weight: 2 },
-  ],
-  warn: [
-    { level: 'warn', channel: 'pipelines', message: 'Dropping event, exceeded max size', weight: 14 },
-    { level: 'warn', channel: 'outputs', message: 'Persistent queue backing up', reason: 'downstream unhealthy', weight: 5 },
-    { level: 'warn', channel: 'license', message: 'Approaching daily ingest quota', weight: 3 },
-  ],
-  info: [
-    { level: 'info', channel: 'server', message: '_raw stats', weight: 40 },
-    { level: 'info', channel: 'cfg', message: 'Config committed', weight: 6 },
-    { level: 'info', channel: 'inputs', message: 'Source started', weight: 8 },
-  ],
-  debug: [{ level: 'debug', channel: 'pipelines', message: 'Function eval', weight: 20 }],
-  silly: [{ level: 'silly', channel: 'server', message: 'heartbeat', weight: 30 }],
-};
-
-function demoLogEntries(rangeSeconds: number): LogEntry[] {
-  const nowMs = Date.now();
-  const entries: LogEntry[] = [];
-  for (const level of LOG_LEVELS) {
-    for (const tmpl of DEMO_LOG_MESSAGES[level]) {
-      const count = Math.max(1, Math.round((tmpl.weight * rangeSeconds) / 900));
-      for (let i = 0; i < count; i++) {
-        const time = nowMs - Math.floor(Math.random() * rangeSeconds * 1000);
-        entries.push({
-          time,
-          level: tmpl.level,
-          channel: tmpl.channel,
-          message: tmpl.message,
-          reason: tmpl.reason,
-          raw: {
-            time: new Date(time).toISOString(),
-            level: tmpl.level,
-            channel: tmpl.channel,
-            message: tmpl.message,
-            ...(tmpl.reason ? { reason: tmpl.reason } : {}),
-          },
-        });
-      }
-    }
-  }
-  return entries.sort((a, b) => b.time - a.time);
 }
 
 // `type=multi` with an explicit `files` list 500s regardless of how many
@@ -1768,21 +1305,7 @@ export async function getIOLogs(
   group: string,
   rangeSeconds: number,
 ): Promise<IOLogs> {
-  if (IS_DEMO) {
-    return {
-      nodes: 1,
-      groups: [
-        {
-          level: 'error',
-          message: kind === 'input' ? 'Kafka client experienced an error' : 'connection error',
-          reason: 'Connection error: getaddrinfo ENOTFOUND broker.example.internal',
-          count: 42,
-          last: Date.now() - 60_000,
-          hosts: ['demo-worker-1'],
-        },
-      ],
-    };
-  }
+  if (IS_DEMO) return demoIOLogs(kind);
   const { items: nodes } = await fetchNodes(`group===${JSON.stringify(group)} && !disconnected`, {
     limit: IO_LOG_MAX_NODES,
   });
@@ -1944,60 +1467,6 @@ function parseCommitDate(v: unknown): number {
   const iso = v.trim().replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ?([+-]\d{2}):?(\d{2})$/, '$1T$2$3:$4');
   const ms = Date.parse(iso);
   return Number.isFinite(ms) ? ms : Date.now();
-}
-
-const DEMO_COMMITS: { author: string; email: string; message: string; hoursAgo: number }[] = [
-  { author: 'j.woger', email: 'j.woger@example.com', message: 'Update pipeline: syslog-clean — drop debug fields', hoursAgo: 2 },
-  { author: 'a.chen', email: 'a.chen@example.com', message: 'Add destination: splunk-hec-dr', hoursAgo: 9 },
-  { author: 'j.woger', email: 'j.woger@example.com', message: 'Increase persistent queue size on AIO_Splunk', hoursAgo: 26 },
-  { author: 'svc-cribl-ci', email: 'ci@example.com', message: 'Sync routes from staging branch', hoursAgo: 30 },
-  { author: 'a.chen', email: 'a.chen@example.com', message: 'Fix regex in firewall-filter pipeline', hoursAgo: 55 },
-  { author: 'j.woger', email: 'j.woger@example.com', message: 'Rotate TLS cert for in_syslog_tls', hoursAgo: 80 },
-  { author: 'svc-cribl-ci', email: 'ci@example.com', message: 'Sync routes from staging branch', hoursAgo: 100 },
-  { author: 'a.chen', email: 'a.chen@example.com', message: 'Remove unused lookup: legacy_hostmap', hoursAgo: 148 },
-];
-
-const DEMO_HASHES = ['a3f9c21', 'e71b04d', '9c2a8f1', '4d6e0b7', 'f0a3c88', '2b7d1e4', '8c5f0a2', '1e9b3d6'];
-
-function demoCommitHistory(): CommitInfo[] {
-  const nowMs = Date.now();
-  return DEMO_COMMITS.map((c, i) => ({
-    hash: DEMO_HASHES[i % DEMO_HASHES.length],
-    authorName: c.author,
-    authorEmail: c.email,
-    date: nowMs - c.hoursAgo * 3600_000,
-    message: c.message,
-  }));
-}
-
-function demoCommitDetail(): CommitDetail {
-  return {
-    message: 'demo commit',
-    files: [
-      {
-        oldName: 'groups/default/pipelines/syslog-clean.json',
-        newName: 'groups/default/pipelines/syslog-clean.json',
-        isNew: false,
-        isDeleted: false,
-        isRename: false,
-        isBinary: false,
-        addedLines: 2,
-        deletedLines: 1,
-        blocks: [
-          {
-            header: '@@ -12,6 +12,7 @@ functions',
-            lines: [
-              { type: 'context', oldNumber: 12, newNumber: 12, content: '  { "id": "eval", "filter": "true" }' },
-              { type: 'delete', oldNumber: 13, content: '  { "id": "eval", "conf": { "keep": ["host","level"] } }' },
-              { type: 'insert', newNumber: 13, content: '  { "id": "eval", "conf": { "keep": ["host","level","source"] } }' },
-              { type: 'insert', newNumber: 14, content: '  { "id": "drop", "filter": "level==\\"debug\\"" }' },
-              { type: 'context', oldNumber: 14, newNumber: 15, content: '  { "id": "serialize" }' },
-            ],
-          },
-        ],
-      },
-    ],
-  };
 }
 
 /** Recent config commits, newest first. */
