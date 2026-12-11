@@ -62,13 +62,14 @@ function NodeHealth({ kind, type, id, group }: { kind: 'input' | 'output'; type:
   const counts = useAsync(() => getNodeHealthCounts(kind, type, id, group), [kind, type, id, group]);
   if (counts.loading && !counts.data) return <div className="muted">Counting nodes…</div>;
   if (counts.error) return <div className="muted">Could not count nodes: {counts.error}</div>;
-  const { healthy = 0, warning = 0, failing = 0 } = counts.data ?? {};
+  const { healthy = 0, warning = 0, failing = 0, failingNoData = 0 } = counts.data ?? {};
   const total = healthy + warning + failing;
   if (total === 0) return null;
   const parts = [
     { label: 'Healthy', nodes: healthy, color: 'var(--good)' },
     { label: 'Warning', nodes: warning, color: 'var(--warning)' },
-    { label: 'Failing', nodes: failing, color: 'var(--critical)' },
+    { label: 'Failing, still sending', nodes: failing - failingNoData, color: 'color-mix(in srgb, var(--critical) 50%, transparent)' },
+    { label: 'Failing, no data', nodes: failingNoData, color: 'var(--critical)' },
   ];
   const pct = (n: number) => `${((n * 100) / total).toFixed(1)}%`;
   return (
@@ -524,9 +525,8 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
                                           <div className="muted" style={{ fontSize: 12.5 }}>
                                             No system notification recorded for this{' '}
                                             {isSource ? 'source' : 'destination'}. It is reporting{' '}
-                                            <strong>{normHealth(r.health)}</strong> health with no
-                                            recent throughput — check its connectivity and
-                                            configuration in Cribl Stream.
+                                            <strong>{normHealth(r.health)}</strong> health — check its
+                                            connectivity and configuration in Cribl Stream.
                                           </div>
                                         )}
                                       </>
