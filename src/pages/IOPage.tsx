@@ -8,13 +8,15 @@ import {
   getInputPQStats,
   streamLink,
   type OutputPQStat,
+  getIOLogs,
+  getInputStatus,
+  getOutputStatus,
 } from '../api/client';
-import { getFailingNodes, getIOStatuses, getNodeHealthCounts } from '../api/health';
+import { getIOStatuses } from '../api/health';
 import type { SystemMessage } from '../api/types';
-import type { NodePage } from '../api/client';
-import { getIOLogs, getInputStatus, getOutputStatus } from '../api/client';
 import { Card, StatTile, Loading, ErrorBanner, HealthBadge } from '../components/ui';
 import { GroupHealthList } from '../components/FleetMap';
+import { NodeHealthBar } from '../components/NodeHealthBar';
 import { countHealth, normHealth } from '../lib/metrics';
 import { formatBytes, formatCount, formatTime, timeAgo } from '../lib/format';
 
@@ -51,77 +53,6 @@ function StatusDetail({ kind, id, group }: { kind: 'input' | 'output'; id: strin
       </div>
       {message && <pre className="detail-pre">{message}</pre>}
     </>
-  );
-}
-
-/** Some of the failing nodes of one kind, each by name; a node that sent bytes shows how many. */
-function NodeList({ title, page, showSent }: { title: string; page: NodePage; showSent: boolean }) {
-  if (page.items.length === 0) return null;
-  return (
-    <div style={{ marginTop: 10, fontSize: 12.5 }}>
-      <div className="muted">
-        {title} · showing {page.items.length} of {page.total.toLocaleString()}
-      </div>
-      {page.items.map((n) => (
-        <div key={n.id}>
-          {n.info.hostname ?? n.id}
-          {n.disconnected ? ' · offline' : ''}
-          {showSent ? ` · ${formatBytes(n.lastMetrics?.['total.out_bytes'] ?? 0)} sent` : ''}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function FailingNodeLists({ kind, type, id, group }: { kind: 'input' | 'output'; type: string; id: string; group: string }) {
-  const nodes = useAsync(() => getFailingNodes(kind, type, id, group), [kind, type, id, group]);
-  if (!nodes.data) return nodes.error ? <div className="muted">Could not list nodes: {nodes.error}</div> : null;
-  return (
-    <>
-      <NodeList title="Failing, no data" page={nodes.data.noData} showSent={false} />
-      <NodeList title="Failing, still sending" page={nodes.data.stillSending} showSent />
-    </>
-  );
-}
-
-/**
- * How many of the group's nodes see one Source or Destination as healthy,
- * warning or failing, so a row shows whether it fails everywhere or on a few
- * nodes. Loaded once when the row is opened; hidden when no node reports it.
- */
-function NodeHealth({ kind, type, id, group }: { kind: 'input' | 'output'; type: string; id: string; group: string }) {
-  const counts = useAsync(() => getNodeHealthCounts(kind, type, id, group), [kind, type, id, group]);
-  if (counts.loading && !counts.data) return <div className="muted">Counting nodes…</div>;
-  if (counts.error) return <div className="muted">Could not count nodes: {counts.error}</div>;
-  const { healthy = 0, warning = 0, failing = 0, failingNoData = 0 } = counts.data ?? {};
-  const total = healthy + warning + failing;
-  if (total === 0) return null;
-  const parts = [
-    { label: 'Healthy', nodes: healthy, color: 'var(--good)' },
-    { label: 'Warning', nodes: warning, color: 'var(--warning)' },
-    { label: 'Failing, still sending', nodes: failing - failingNoData, color: 'color-mix(in srgb, var(--critical) 50%, transparent)' },
-    { label: 'Failing, no data', nodes: failingNoData, color: 'var(--critical)' },
-  ];
-  const pct = (n: number) => `${((n * 100) / total).toFixed(1)}%`;
-  return (
-    <div style={{ marginBottom: 14 }}>
-      <div className="section-title" style={{ margin: '0 0 8px' }}>
-        Nodes · {total.toLocaleString()} reporting now
-      </div>
-      <div className="meter" style={{ display: 'flex' }}>
-        {parts.map((p) => (
-          <div key={p.label} style={{ width: pct(p.nodes), background: p.color }} />
-        ))}
-      </div>
-      <div style={{ display: 'flex', gap: 16, marginTop: 6, fontSize: 12.5 }}>
-        {parts.map((p) => (
-          <span key={p.label}>
-            <span style={{ color: p.color }}>●</span> {p.label} {p.nodes.toLocaleString()} ({pct(p.nodes)})
-          </span>
-        ))}
-      </div>
-      {failing > 0 && <FailingNodeLists kind={kind} type={type} id={id} group={group} />}
-    </div>
   );
 }
 
@@ -529,7 +460,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
                                 const showWhy = normHealth(r.health) !== 'Green';
                                 return (
                                   <div style={{ padding: '0 16px 14px 34px' }}>
-                                    <NodeHealth kind={isSource ? 'input' : 'output'} type={r.type} id={r.id} group={r.group} />
+                                    <NodeHealthBar kind={isSource ? 'input' : 'output'} type={r.type} id={r.id} group={r.group} />
                                     <StatusDetail kind={isSource ? 'input' : 'output'} id={r.id} group={r.group} />
                                     {showWhy && (
                                       <>
