@@ -9,8 +9,9 @@ import {
   streamLink,
   type OutputPQStat,
 } from '../api/client';
-import { getIOStatuses, getNodeHealthCounts } from '../api/health';
+import { getFailingNodes, getIOStatuses, getNodeHealthCounts } from '../api/health';
 import type { SystemMessage } from '../api/types';
+import type { NodePage } from '../api/client';
 import { getIOLogs, getInputStatus, getOutputStatus } from '../api/client';
 import { Card, StatTile, Loading, ErrorBanner, HealthBadge } from '../components/ui';
 import { GroupHealthList } from '../components/FleetMap';
@@ -53,6 +54,36 @@ function StatusDetail({ kind, id, group }: { kind: 'input' | 'output'; id: strin
   );
 }
 
+/** Some of the failing nodes of one kind, each by name; a node that sent bytes shows how many. */
+function NodeList({ title, page, showSent }: { title: string; page: NodePage; showSent: boolean }) {
+  if (page.items.length === 0) return null;
+  return (
+    <div style={{ marginTop: 10, fontSize: 12.5 }}>
+      <div className="muted">
+        {title} · showing {page.items.length} of {page.total.toLocaleString()}
+      </div>
+      {page.items.map((n) => (
+        <div key={n.id}>
+          {n.info.hostname ?? n.id}
+          {n.disconnected ? ' · offline' : ''}
+          {showSent ? ` · ${formatBytes(n.lastMetrics?.['total.out_bytes'] ?? 0)} sent` : ''}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function FailingNodeLists({ kind, type, id, group }: { kind: 'input' | 'output'; type: string; id: string; group: string }) {
+  const nodes = useAsync(() => getFailingNodes(kind, type, id, group), [kind, type, id, group]);
+  if (!nodes.data) return nodes.error ? <div className="muted">Could not list nodes: {nodes.error}</div> : null;
+  return (
+    <>
+      <NodeList title="Failing, no data" page={nodes.data.noData} showSent={false} />
+      <NodeList title="Failing, still sending" page={nodes.data.stillSending} showSent />
+    </>
+  );
+}
+
 /**
  * How many of the group's nodes see one Source or Destination as healthy,
  * warning or failing, so a row shows whether it fails everywhere or on a few
@@ -89,6 +120,7 @@ function NodeHealth({ kind, type, id, group }: { kind: 'input' | 'output'; type:
           </span>
         ))}
       </div>
+      {failing > 0 && <FailingNodeLists kind={kind} type={type} id={id} group={group} />}
     </div>
   );
 }
