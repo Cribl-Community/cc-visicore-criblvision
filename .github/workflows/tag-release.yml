@@ -40,4 +40,5 @@ jobs:
             git tag "$TAG"
             git push origin "$TAG"
           fi
-          gh workflow run release.yml --ref "$TAG"
+          # The version before this bump, so the notes list only what changed since it.
+          gh workflow run release.yml --ref "$TAG" -f previous_tag="v$BEFORE"

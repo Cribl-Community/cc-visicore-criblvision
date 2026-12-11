@@ -8,6 +8,10 @@ on:
       - 'v*'
   # Started by tag-release.yml for each new version merged to main.
   workflow_dispatch:
+    inputs:
+      previous_tag:
+        description: Release to compare against for the notes
+        required: false
 
 permissions:
   contents: write
@@ -62,6 +66,7 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
+          previous_tag: ${{ inputs.previous_tag }}
           files: build/*.tgz
           generate_release_notes: true
           fail_on_unmatched_files: true
