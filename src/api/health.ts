@@ -5,13 +5,13 @@ import type { Health, MetricRow } from './types';
 import {
   IS_DEMO,
   fetchNodeCount,
-  getInputStatus,
-  getOutputStatus,
+  fetchNodes,
   runQuery,
-  tag,
   whereForGroup,
   type IOStatusWithGroup,
+  type NodePage,
 } from './client';
+import { demoIOStatuses, demoNodeHealth } from './demo/health';
 
 export interface IOStatuses {
   items: IOStatusWithGroup[];
@@ -45,12 +45,7 @@ const HEALTH_BY_VALUE: Health[] = ['Green', 'Yellow', 'Red'];
  * wins. If the query fails, every group is reported failed: unknown, not healthy.
  */
 export async function getIOStatuses(kind: 'input' | 'output', groupIds: string[]): Promise<IOStatuses> {
-  if (IS_DEMO) {
-    const lists = await Promise.all(
-      groupIds.map(async (g) => tag(await (kind === 'input' ? getInputStatus(g) : getOutputStatus(g)), g)),
-    );
-    return { items: lists.flat(), failed: [] };
-  }
+  if (IS_DEMO) return demoIOStatuses(kind, groupIds);
   if (groupIds.length === 0) return { items: [], failed: [] };
   let rows: MetricRow[];
   try {
@@ -78,37 +73,51 @@ export async function getIOStatuses(kind: 'input' | 'output', groupIds: string[]
   return { items: [...worst.values()].map((w) => w.item), failed: [] };
 }
 
-/** How many nodes report one Source or Destination as healthy, warning or failing. */
-export interface NodeHealthCounts {
+/** Failing nodes listed by name under each count. */
+const FAILING_NODES_SHOWN = 10;
+
+/**
+ * How one Source or Destination is doing on each node of its group. Failing
+ * nodes are split by whether they still delivered data, and a few of each are
+ * named so a blocked node can be found.
+ */
+export interface NodeHealth {
   healthy: number;
   warning: number;
-  failing: number;
+  /** Failing nodes whose last heartbeat shows bytes delivered. */
+  failingFlowing: NodePage;
+  /** Failing nodes that delivered nothing, as a firewall block would. */
+  failingNoData: NodePage;
 }
 
 /**
  * Live per-node health of one Source or Destination. Each node's heartbeat
  * carries its own health per item in `lastMetrics`, keyed
  * "health.outputs:output:<type>:<id>" (0 healthy, 1 warning, 2 failing), the
- * same value the Edge Nodes page filters on. Three count calls, run only when
- * a row is opened; all zero means no node reports the item.
+ * same value the Edge Nodes page filters on. A failing node whose node-wide
+ * `total.out_bytes` is not above zero delivered nothing to any Destination.
+ * Four calls, run only when a row is opened; no nodes at all means none
+ * reports the item.
  */
-export async function getNodeHealthCounts(
+export async function getNodeHealth(
   kind: 'input' | 'output',
   type: string,
   id: string,
   group: string,
-): Promise<NodeHealthCounts> {
-  if (IS_DEMO) {
-    await new Promise((r) => setTimeout(r, 400));
-    return { healthy: 37, warning: 2, failing: 1 };
-  }
+): Promise<NodeHealth> {
+  if (IS_DEMO) return demoNodeHealth(group);
   const key = JSON.stringify(`health.${kind}s:${kind}:${type}:${id}`);
   const base = `group===${JSON.stringify(group)} && !!lastMetrics && lastMetrics[${key}] !== undefined`;
-  const [total, warning, failing] = await Promise.all([
+  const failing = `${base} && lastMetrics[${key}] === 2`;
+  const sent = 'lastMetrics["total.out_bytes"] > 0';
+  const page = { limit: FAILING_NODES_SHOWN };
+  const [total, warning, failingFlowing, failingNoData] = await Promise.all([
     fetchNodeCount(base),
     fetchNodeCount(`${base} && lastMetrics[${key}] === 1`),
-    fetchNodeCount(`${base} && lastMetrics[${key}] === 2`),
+    fetchNodes(`${failing} && ${sent}`, page),
+    fetchNodes(`${failing} && !(${sent})`, page),
   ]);
-  // The counts are separate requests, so a node changing state between them can't push healthy below zero.
-  return { healthy: Math.max(0, total - warning - failing), warning, failing };
+  // The calls are separate requests, so a node changing state between them can't push healthy below zero.
+  const healthy = Math.max(0, total - warning - failingFlowing.total - failingNoData.total);
+  return { healthy, warning, failingFlowing, failingNoData };
 }
