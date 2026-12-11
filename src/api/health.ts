@@ -5,12 +5,14 @@ import type { Health, MetricRow } from './types';
 import {
   IS_DEMO,
   fetchNodeCount,
+  fetchNodes,
   getInputStatus,
   getOutputStatus,
   runQuery,
   tag,
   whereForGroup,
   type IOStatusWithGroup,
+  type NodePage,
 } from './client';
 
 export interface IOStatuses {
@@ -79,12 +81,28 @@ export async function getIOStatuses(kind: 'input' | 'output', groupIds: string[]
 }
 
 /** How many nodes report one Source or Destination as healthy, warning or failing. */
+const FAILING_NODES_SHOWN = 10;
+
 export interface NodeHealthCounts {
   healthy: number;
   warning: number;
   failing: number;
   /** Failing nodes that sent no data at all in their last heartbeat, as a firewall block would. */
   failingNoData: number;
+}
+
+/** Leader filter expressions for one Source or Destination's nodes, by what each node's own heartbeat says. */
+function nodeFilters(kind: 'input' | 'output', type: string, id: string, group: string) {
+  const key = JSON.stringify(`health.${kind}s:${kind}:${type}:${id}`);
+  const base = `group===${JSON.stringify(group)} && !!lastMetrics && lastMetrics[${key}] !== undefined`;
+  const failing = `${base} && lastMetrics[${key}] === 2`;
+  return {
+    base,
+    warning: `${base} && lastMetrics[${key}] === 1`,
+    failing,
+    noData: `${failing} && !(lastMetrics["total.out_bytes"] > 0)`,
+    stillSending: `${failing} && lastMetrics["total.out_bytes"] > 0`,
+  };
 }
 
 /**
@@ -105,14 +123,44 @@ export async function getNodeHealthCounts(
     await new Promise((r) => setTimeout(r, 400));
     return { healthy: 37, warning: 2, failing: 3, failingNoData: 1 };
   }
-  const key = JSON.stringify(`health.${kind}s:${kind}:${type}:${id}`);
-  const base = `group===${JSON.stringify(group)} && !!lastMetrics && lastMetrics[${key}] !== undefined`;
+  const f = nodeFilters(kind, type, id, group);
   const [total, warning, failing, failingNoData] = await Promise.all([
-    fetchNodeCount(base),
-    fetchNodeCount(`${base} && lastMetrics[${key}] === 1`),
-    fetchNodeCount(`${base} && lastMetrics[${key}] === 2`),
-    fetchNodeCount(`${base} && lastMetrics[${key}] === 2 && !(lastMetrics["total.out_bytes"] > 0)`),
+    fetchNodeCount(f.base),
+    fetchNodeCount(f.warning),
+    fetchNodeCount(f.failing),
+    fetchNodeCount(f.noData),
   ]);
   // The counts are separate requests, so a node changing state between them can't push healthy below zero.
   return { healthy: Math.max(0, total - warning - failing), warning, failing, failingNoData: Math.min(failing, failingNoData) };
+}
+
+export interface FailingNodes {
+  noData: NodePage;
+  stillSending: NodePage;
+}
+
+/** A few of the nodes behind the failing counts, so a blocked node can be found by name. */
+export async function getFailingNodes(
+  kind: 'input' | 'output',
+  type: string,
+  id: string,
+  group: string,
+): Promise<FailingNodes> {
+  if (IS_DEMO) {
+    await new Promise((r) => setTimeout(r, 400));
+    const node = (n: number, sent: number) => ({
+      id: `demo-${n}`,
+      status: 'healthy',
+      group,
+      info: { hostname: `demo-pc-${n}` },
+      lastMetrics: { 'total.out_bytes': sent },
+    });
+    return { noData: { items: [node(1, 0)], total: 1 }, stillSending: { items: [node(2, 52000), node(3, 8000)], total: 2 } };
+  }
+  const f = nodeFilters(kind, type, id, group);
+  const [noData, stillSending] = await Promise.all([
+    fetchNodes(f.noData, { limit: FAILING_NODES_SHOWN }),
+    fetchNodes(f.stillSending, { limit: FAILING_NODES_SHOWN }),
+  ]);
+  return { noData, stillSending };
 }

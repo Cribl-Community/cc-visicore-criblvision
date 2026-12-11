@@ -27,6 +27,7 @@ export interface WorkerNode {
   workerProcesses?: number;
   lastMsgTime?: number;
   disconnected?: boolean;
+  lastMetrics?: Record<string, number>;
   info: {
     hostname?: string;
     platform?: string;
