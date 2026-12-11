@@ -6,14 +6,12 @@ import {
   IS_DEMO,
   fetchNodeCount,
   fetchNodes,
-  getInputStatus,
-  getOutputStatus,
   runQuery,
-  tag,
   whereForGroup,
   type IOStatusWithGroup,
   type NodePage,
 } from './client';
+import { demoIOStatuses, demoNodeHealth } from './demo/health';
 
 export interface IOStatuses {
   items: IOStatusWithGroup[];
@@ -47,12 +45,7 @@ const HEALTH_BY_VALUE: Health[] = ['Green', 'Yellow', 'Red'];
  * wins. If the query fails, every group is reported failed: unknown, not healthy.
  */
 export async function getIOStatuses(kind: 'input' | 'output', groupIds: string[]): Promise<IOStatuses> {
-  if (IS_DEMO) {
-    const lists = await Promise.all(
-      groupIds.map(async (g) => tag(await (kind === 'input' ? getInputStatus(g) : getOutputStatus(g)), g)),
-    );
-    return { items: lists.flat(), failed: [] };
-  }
+  if (IS_DEMO) return demoIOStatuses(kind, groupIds);
   if (groupIds.length === 0) return { items: [], failed: [] };
   let rows: MetricRow[];
   try {
@@ -112,22 +105,7 @@ export async function getNodeHealth(
   id: string,
   group: string,
 ): Promise<NodeHealth> {
-  if (IS_DEMO) {
-    await new Promise((r) => setTimeout(r, 400));
-    const node = (n: number, sent: number) => ({
-      id: `demo-${n}`,
-      status: 'healthy',
-      group,
-      info: { hostname: `demo-pc-${n}` },
-      lastMetrics: { 'total.out_bytes': sent },
-    });
-    return {
-      healthy: 37,
-      warning: 2,
-      failingFlowing: { items: [node(2, 52000), node(3, 8000)], total: 2 },
-      failingNoData: { items: [node(1, 0)], total: 1 },
-    };
-  }
+  if (IS_DEMO) return demoNodeHealth(group);
   const key = JSON.stringify(`health.${kind}s:${kind}:${type}:${id}`);
   const base = `group===${JSON.stringify(group)} && !!lastMetrics && lastMetrics[${key}] !== undefined`;
   const failing = `${base} && lastMetrics[${key}] === 2`;
