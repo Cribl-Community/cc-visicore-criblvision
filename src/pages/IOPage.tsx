@@ -460,7 +460,13 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
                                 const showWhy = normHealth(r.health) !== 'Green';
                                 return (
                                   <div style={{ padding: '0 16px 14px 34px' }}>
-                                    <NodeHealthBar kind={isSource ? 'input' : 'output'} type={r.type} id={r.id} group={r.group} />
+                                    <NodeHealthBar
+                                      kind={isSource ? 'input' : 'output'}
+                                      type={r.type}
+                                      id={r.id}
+                                      group={r.group}
+                                      totalNodes={nodeCounts?.get(r.group)}
+                                    />
                                     <StatusDetail kind={isSource ? 'input' : 'output'} id={r.id} group={r.group} />
                                     {showWhy && (
                                       <>

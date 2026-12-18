@@ -24,5 +24,6 @@ export async function demoNodeHealth(group: string): Promise<NodeHealth> {
     warning: 2,
     failingFlowing: { items: [node(2, 52000), node(3, 8000)], total: 2 },
     failingNoData: { items: [node(1, 0)], total: 1 },
+    unknown: 0,
   };
 }
