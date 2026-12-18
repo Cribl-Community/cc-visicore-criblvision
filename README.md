@@ -1,5 +1,10 @@
 # CriblVision
 
+[![PR checks](https://github.com/Cribl-Community/cc-visicore-criblvision/actions/workflows/pr-checks.yml/badge.svg?branch=main)](https://github.com/Cribl-Community/cc-visicore-criblvision/actions/workflows/pr-checks.yml)
+[![Release](https://github.com/Cribl-Community/cc-visicore-criblvision/actions/workflows/release.yml/badge.svg)](https://github.com/Cribl-Community/cc-visicore-criblvision/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/Cribl-Community/cc-visicore-criblvision)](https://github.com/Cribl-Community/cc-visicore-criblvision/releases/latest)
+[![License](https://img.shields.io/github/license/Cribl-Community/cc-visicore-criblvision)](https://github.com/Cribl-Community/cc-visicore-criblvision/blob/main/LICENSE)
+
 **Health monitoring for Cribl deployments.**
 
 ![CriblVision — Deployment Overview](https://raw.githubusercontent.com/Cribl-Community/cc-visicore-criblvision/main/docs/overview.svg)
@@ -170,6 +175,9 @@ npm run package    # build + create the installable app archive (bumps version)
 
 Install the resulting archive from **Cribl → Manage → App Platform**. Once installed,
 `window.CRIBL_API_URL` is present and the app switches to live data automatically.
+
+Every pull request runs `npm run lint`, `npm run build` and, when a test script exists,
+`npm test` ([PR checks](https://github.com/Cribl-Community/cc-visicore-criblvision/blob/main/.github/workflows/pr-checks.yml)).
 
 ## Structure
 
