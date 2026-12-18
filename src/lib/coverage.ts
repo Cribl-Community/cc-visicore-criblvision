@@ -32,8 +32,11 @@ export interface NormalizedExpected {
 export interface CoverageSearchRow {
   host?: unknown;
   f?: unknown;
+  e?: unknown;
   rows?: unknown;
   spellings?: unknown;
+  group?: unknown;
+  category?: unknown;
 }
 
 export interface CategoryCoverage {
@@ -45,6 +48,9 @@ export interface CategoryCoverage {
 export interface CoverageSummary {
   expected: number;
   found: number;
+  expectedRows: ExpectedHost[];
+  hasGroup: boolean;
+  hasCategory: boolean;
   missingHosts: ExpectedHost[];
   unexpectedCount: number;
   unexpectedHosts: { host: string; rows: number }[];
@@ -253,7 +259,34 @@ function numberValue(value: unknown): number {
   return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
 }
 
-export function summarize(searchRows: CoverageSearchRow[], expected: NormalizedExpected): CoverageSummary {
+export function summarize(searchRows: CoverageSearchRow[], expected: NormalizedExpected | null): CoverageSummary {
+  if (!expected) {
+    const firstByHost = new Map<string, ExpectedHost>();
+    for (const row of searchRows) {
+      if (numberValue(row.e) < 1) continue;
+      const host = hostKey(row.host);
+      if (!host || firstByHost.has(host)) continue;
+      const expectedRow: ExpectedHost = { host };
+      if (typeof row.group === 'string') expectedRow.group = row.group;
+      if (typeof row.category === 'string') expectedRow.category = row.category;
+      firstByHost.set(host, expectedRow);
+    }
+    const rows = Array.from(firstByHost.values());
+    expected = {
+      rows,
+      sourceRows: rows.length,
+      emptyHostRows: 0,
+      duplicateRows: 0,
+      duplicateKeyCount: 0,
+      duplicateKeys: [],
+      duplicateConflictCount: 0,
+      duplicateConflicts: [],
+      unknownGroupCount: 0,
+      unknownGroups: [],
+      hasGroup: rows.some((row) => typeof row.group === 'string' && row.group.trim().length > 0),
+      hasCategory: rows.some((row) => typeof row.category === 'string' && row.category.trim().length > 0),
+    };
+  }
   const expectedHosts = new Map(expected.rows.map((row) => [row.host, row]));
   const found = new Map<string, { rows: number; spellings: number }>();
 
@@ -287,6 +320,9 @@ export function summarize(searchRows: CoverageSearchRow[], expected: NormalizedE
   return {
     expected: expected.rows.length,
     found: expected.rows.length - missingHosts.length,
+    expectedRows: expected.rows,
+    hasGroup: expected.hasGroup,
+    hasCategory: expected.hasCategory,
     missingHosts,
     unexpectedCount: unexpectedHosts.length,
     unexpectedHosts: unexpectedHosts.slice(0, 500),

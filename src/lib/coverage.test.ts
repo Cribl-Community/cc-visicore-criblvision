@@ -77,3 +77,19 @@ test('summary reports found, missing, unexpected, and multi-spelling hosts', () 
   assert.equal(result.distinctHosts, 2);
   assert.deepEqual(result.multiSpellings, ['HOST0001']);
 });
+
+test('summary rebuilds the expected list from stored lookup rows', () => {
+  const result = summarize(
+    [
+      { host: 'A', e: 1, f: 1, rows: 3, spellings: 1, category: 'X' },
+      { host: 'B', e: 1, f: 0, category: 'X' },
+      { host: 'C', e: 0, f: 1, rows: 1, spellings: 1 },
+    ],
+    null,
+  );
+  assert.equal(result.expected, 2);
+  assert.equal(result.found, 1);
+  assert.equal(result.missingHosts[0].host, 'B');
+  assert.equal(result.unexpectedCount, 1);
+  assert.deepEqual(result.byCategory, [{ category: 'X', expected: 2, found: 1 }]);
+});

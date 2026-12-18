@@ -128,7 +128,7 @@ export function Coverage() {
     }
   }
 
-  const performRun = useCallback(async (data: NormalizedExpected, options: CoveragePrefs) => {
+  const performRun = useCallback(async (data: NormalizedExpected | null, options: CoveragePrefs) => {
     setBusy(true);
     setRunError(null);
     try {
@@ -138,6 +138,7 @@ export function Coverage() {
         options.validationQuery,
         options.earliest,
         options.hostField,
+        options.chunkCount,
       );
       setRunData(result);
       const counts = result.groupCounts;
@@ -179,11 +180,20 @@ export function Coverage() {
     group.id.toLowerCase().includes(groupFilter.trim().toLowerCase()),
   );
   const summary = runData?.summary;
+  const currentExpected = expected;
+  const expectedRows = summary?.expectedRows ?? currentExpected?.rows ?? [];
+  const hasGroup = summary?.hasGroup ?? currentExpected?.hasGroup ?? false;
+  const hasCategory = summary?.hasCategory ?? currentExpected?.hasCategory ?? false;
+  const sourceText = currentExpected
+    ? 'Using the uploaded file ' + fileName
+    : settings.chunkCount > 0
+      ? 'Using the stored list (' + formatCount(settings.chunkCount) + ' lookup chunks)'
+      : '';
   const filteredMissing = (summary?.missingHosts ?? [])
     .filter((host) => host.host.toLowerCase().includes(missingFilter.trim().toLowerCase()))
     .slice(0, 500);
   const groupExpected = (groupId: string) =>
-    expected?.rows.filter((row) => row.group?.toLowerCase() === groupId.toLowerCase()).length ?? 0;
+    expectedRows.filter((row) => row.group?.toLowerCase() === groupId.toLowerCase()).length;
   const groupTotals = Object.values(runData?.groupCounts ?? {}).reduce(
     (total, value) => ({
       deployed: total.deployed + value.deployed,
@@ -193,8 +203,7 @@ export function Coverage() {
     { deployed: 0, connected: 0, sending: 0 },
   );
   const canRun =
-    !!expected &&
-    expected.rows.length > 0 &&
+    (currentExpected ? currentExpected.rows.length > 0 : settings.chunkCount > 0) &&
     settings.groups.length > 0 &&
     (IS_DEMO || settings.validationQuery.trim().length > 0) &&
     !groupsLoading &&
@@ -351,9 +360,10 @@ export function Coverage() {
 
       <Card title="Run coverage">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <button className="btn btn-primary" disabled={!canRun} onClick={() => expected && void performRun(expected, settings)}>
+          <button className="btn btn-primary" disabled={!canRun} onClick={() => void performRun(currentExpected, settings)}>
             {busy ? 'Running…' : 'Run coverage'}
           </button>
+          {sourceText && <span className="muted">{sourceText}</span>}
           {expected && expected.rows.length === 0 && (
             <span className="muted">Choose a CSV with at least one non-empty host.</span>
           )}
@@ -404,7 +414,7 @@ export function Coverage() {
                 <thead>
                   <tr>
                     <th>Group</th>
-                    {expected?.hasGroup && <th>Expected</th>}
+                    {hasGroup && <th>Expected</th>}
                     <th>Deployed</th>
                     <th>Connected</th>
                     <th>Sending</th>
@@ -421,12 +431,12 @@ export function Coverage() {
                       return (
                         <tr key={group.id}>
                           <td>{groupLabel(group)}</td>
-                          {expected?.hasGroup && <td>{formatCount(expectedCount)}</td>}
+                          {hasGroup && <td>{formatCount(expectedCount)}</td>}
                           <td>{formatCount(counts.deployed)}</td>
                           <td>{formatCount(counts.connected)}</td>
                           <td>{formatCount(counts.sending)}</td>
                           <td>{formatCount(Math.max(0, counts.connected - counts.sending))}</td>
-                          <td>{expected?.hasGroup ? percent(counts.sending, expectedCount) : '—'}</td>
+                          <td>{hasGroup ? percent(counts.sending, expectedCount) : '—'}</td>
                         </tr>
                       );
                     })}
@@ -435,7 +445,7 @@ export function Coverage() {
             </div>
           </Card>
 
-          {expected?.hasCategory && (
+          {hasCategory && (
             <Card title="By category">
               <div className="table-wrap">
                 <table>
