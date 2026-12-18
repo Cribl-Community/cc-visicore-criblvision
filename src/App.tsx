@@ -43,7 +43,7 @@ export default function App() {
             <Route path="nodes" element={<Nodes />} />
             <Route path="notifications" element={<Notifications />} />
             <Route path="value" element={<DataValue />} />
-            <Route path="coverage" element={<Coverage />} />
+            <Route path="nodes/coverage" element={<Coverage />} />
           </Route>
         </Routes>
       </AppProvider>

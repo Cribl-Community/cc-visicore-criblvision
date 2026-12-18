@@ -15,7 +15,7 @@ import { loadPrefs, savePrefs, type CoveragePrefs } from '../lib/prefs';
 
 const DEFAULT_SETTINGS: CoveragePrefs = {
   groups: [],
-  validationQuery: IS_DEMO ? 'dataset="demo_events"' : '',
+  validationQuery: IS_DEMO ? 'dataset="demo_events"' : 'dataset="default_logs" | summarize by host',
   earliest: '-24h',
   hostField: 'host',
   chunkCount: 0,
@@ -93,7 +93,7 @@ export function Coverage() {
     const next: CoveragePrefs = {
       ...settings,
       groups: hasSavedCoveragePrefs ? restored : groups.map((group) => group.id),
-      validationQuery: settings.validationQuery || (IS_DEMO ? 'dataset="demo_events"' : ''),
+      validationQuery: settings.validationQuery || (IS_DEMO ? 'dataset="demo_events"' : 'dataset="default_logs" | summarize by host'),
       earliest: settings.earliest || '-24h',
       hostField: settings.hostField || 'host',
     };

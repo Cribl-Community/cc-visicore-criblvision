@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useApp, TIME_RANGES } from '../state/AppContext';
 import { IS_DEMO } from '../api/client';
@@ -18,6 +19,7 @@ import {
   IconDest,
   IconJobs,
   IconNodes,
+  IconCoverage,
   IconValue,
   IconBell,
   IconMail,
@@ -68,8 +70,14 @@ const NAV = [
   { to: '/pipelines', label: 'Pipelines', Icon: IconPipelines, title: 'Pipeline Health' },
   { to: '/destinations', label: 'Destinations', Icon: IconDest, title: 'Destinations' },
   { to: '/jobs', label: 'Collectors', Icon: IconJobs, title: 'Collection Jobs' },
-  { to: '/nodes', label: 'Worker Nodes', Icon: IconNodes, title: 'Worker & Edge Nodes' },
-  { to: '/coverage', label: 'Coverage', Icon: IconNodes, title: 'Coverage' },
+  {
+    to: '/nodes',
+    label: 'Worker Nodes',
+    Icon: IconNodes,
+    title: 'Worker & Edge Nodes',
+    // Sub-pages show in the sidebar only while their parent page is open.
+    sub: [{ to: '/nodes/coverage', label: 'Coverage', Icon: IconCoverage, title: 'Coverage' }],
+  },
   { to: '/alerts', label: 'Alerts', Icon: IconMail, title: 'Alerts' },
   { to: '/notifications', label: 'Notifications', Icon: IconBell, title: 'System Notifications' },
   { to: '/value', label: 'Data Value', Icon: IconValue, title: 'Data Reduction Value' },
@@ -82,7 +90,7 @@ function BrandMark() {
 export function Layout() {
   const { groups, group, setGroup, range, setRangeId, refresh, lastRefresh, tick } = useApp();
   const loc = useLocation();
-  const active = NAV.find((n) => n.to === loc.pathname) ?? NAV[0];
+  const active = NAV.flatMap((n) => [n, ...(n.sub ?? [])]).find((n) => n.to === loc.pathname) ?? NAV[0];
   const now = Date.now();
 
   return (
@@ -95,16 +103,21 @@ export function Layout() {
             <div className="brand-sub">Health Monitoring</div>
           </div>
         </div>
-        {NAV.map(({ to, label, Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === '/'}
-            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-          >
-            <Icon />
-            {label}
-          </NavLink>
+        {NAV.map(({ to, label, Icon, sub }) => (
+          <Fragment key={to}>
+            <NavLink to={to} end={to === '/' || !!sub} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <Icon />
+              {label}
+            </NavLink>
+            {sub &&
+              loc.pathname.startsWith(to) &&
+              sub.map((s) => (
+                <NavLink key={s.to} to={s.to} className={({ isActive }) => `nav-link nav-sub ${isActive ? 'active' : ''}`}>
+                  <s.Icon />
+                  {s.label}
+                </NavLink>
+              ))}
+          </Fragment>
         ))}
         <div className="nav-spacer" />
         <div className="nav-foot">
