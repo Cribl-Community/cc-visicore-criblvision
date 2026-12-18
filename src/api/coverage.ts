@@ -139,8 +139,12 @@ export async function runCoverage(
   const search = IS_DEMO
     ? { rows: demoCoverageRows as CoverageSearchRow[], total: demoCoverageRows.length }
     : await runSearch(query, earliest.trim() || '-24h', { timeoutMs: 900_000, maxRows: MAX_HOST_ROWS });
+  // The query caps Search at MAX_HOST_ROWS, so reaching it means hosts may be cut off.
   if (search.rows.length >= MAX_HOST_ROWS) {
-    throw new Error('The search returned more than ' + MAX_HOST_ROWS.toLocaleString() + ' hosts. Narrow the search so coverage counts stay exact.');
+    throw new Error('The search returned ' + MAX_HOST_ROWS.toLocaleString() + ' or more hosts. Narrow the search so coverage counts stay exact.');
+  }
+  if (search.rows.length < search.total) {
+    throw new Error(`Only ${search.rows.length.toLocaleString()} of ${search.total.toLocaleString()} search results could be read. Run coverage again.`);
   }
   const summary = summarize(search.rows, expected);
   return {
