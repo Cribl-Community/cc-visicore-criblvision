@@ -188,6 +188,11 @@ src/
 config/       policies.yml (declared API access), proxies.yml
 ```
 
+## Authors
+
+- Andrew Hendrix - CriblPacks@VisiCoreTech.com
+- Jacob Evans - jevans@visicoretech.com
+
 ## License
 
 This app is licensed under the [Apache License 2.0](https://github.com/Cribl-Community/cc-visicore-criblvision/blob/main/LICENSE).
