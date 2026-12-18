@@ -7,7 +7,26 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { limitedFetch } from '../api/limiter';
 
+export interface CoverageLastRun {
+  at: number;
+  expected: number;
+  found: number;
+  deployed: number;
+  connected: number;
+  sending: number;
+}
+
+export interface CoveragePrefs {
+  groups: string[];
+  validationQuery: string;
+  earliest: string;
+  hostField: string;
+  chunkCount: number;
+  lastRun?: CoverageLastRun;
+}
+
 export interface Prefs {
+  coverage?: CoveragePrefs;
   /** Selected worker group ('all' or a group id). */
   group?: string;
   /** Selected time range id (must match a TIME_RANGES id). */
@@ -41,6 +60,37 @@ function sanitize(v: unknown): Prefs {
   if (typeof o.alertEmailTo === 'string') p.alertEmailTo = o.alertEmailTo;
   if (typeof o.alertEmailCc === 'string') p.alertEmailCc = o.alertEmailCc;
   if (typeof o.alertEmailBcc === 'string') p.alertEmailBcc = o.alertEmailBcc;
+  if (o.coverage && typeof o.coverage === 'object') {
+    const c = o.coverage as Record<string, unknown>;
+    const coverage: CoveragePrefs = {
+      groups: Array.isArray(c.groups) ? c.groups.filter((group): group is string => typeof group === 'string') : [],
+      validationQuery: typeof c.validationQuery === 'string' ? c.validationQuery : '',
+      earliest: typeof c.earliest === 'string' ? c.earliest : '-24h',
+      hostField: typeof c.hostField === 'string' ? c.hostField : 'host',
+      chunkCount: typeof c.chunkCount === 'number' ? c.chunkCount : 0,
+    };
+    if (c.lastRun && typeof c.lastRun === 'object') {
+      const run = c.lastRun as Record<string, unknown>;
+      if (
+        typeof run.at === 'number' &&
+        typeof run.expected === 'number' &&
+        typeof run.found === 'number' &&
+        typeof run.deployed === 'number' &&
+        typeof run.connected === 'number' &&
+        typeof run.sending === 'number'
+      ) {
+        coverage.lastRun = {
+          at: run.at,
+          expected: run.expected,
+          found: run.found,
+          deployed: run.deployed,
+          connected: run.connected,
+          sending: run.sending,
+        };
+      }
+    }
+    p.coverage = coverage;
+  }
   return p;
 }
 

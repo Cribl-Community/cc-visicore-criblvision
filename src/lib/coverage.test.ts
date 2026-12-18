@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  buildCoverageQuery,
+  chunk,
+  hostKey,
+  normalizeExpected,
+  parseCsv,
+  summarize,
+} from './coverage.ts';
+
+test('host keys normalize short names and preserve IPv4 addresses', () => {
+  assert.equal(hostKey('ws01.corp.example.com'), 'WS01');
+  assert.equal(hostKey('  ws01 '), 'WS01');
+  assert.equal(hostKey('10.1.2.3'), '10.1.2.3');
+  assert.equal(hostKey('Ws01'), 'WS01');
+});
+
+test('CSV parsing handles a BOM, mixed-case headers, and quoted commas', () => {
+  const parsed = parseCsv('\uFEFF Host , GROUP ,Category,ignored\nWS01,ws-fleet-a,"web, edge",x');
+  assert.equal(parsed.hasGroup, true);
+  assert.equal(parsed.hasCategory, true);
+  assert.deepEqual(parsed.rows[0], { host: 'WS01', group: 'ws-fleet-a', category: 'WEB, EDGE' });
+});
+
+test('CSV parsing reports the expected headers when host is missing', () => {
+  assert.throws(() => parseCsv('name,group\nWS01,A'), /host,group,category/);
+});
+
+test('duplicate host keys keep the first row and flag conflicting group or category', () => {
+  const parsed = parseCsv('host,group,category\nWS01,WS-FLEET-A,WEB\nws01.corp.example,WS-FLEET-B,API');
+  const expected = normalizeExpected(parsed, ['WS-FLEET-A', 'WS-FLEET-B']);
+  assert.equal(expected.rows.length, 1);
+  assert.equal(expected.duplicateRows, 1);
+  assert.deepEqual(expected.duplicateKeys, ['WS01']);
+  assert.deepEqual(expected.duplicateConflicts, ['WS01']);
+});
+
+test('normalization counts rows with an empty host', () => {
+  const expected = normalizeExpected(parseCsv('host,group,category\n,WS-FLEET-A,WEB\nWS01,WS-FLEET-A,WEB'));
+  assert.equal(expected.sourceRows, 2);
+  assert.equal(expected.emptyHostRows, 1);
+});
+
+test('chunk splits 85,000 rows into three chunks', () => {
+  const chunks = chunk(Array.from({ length: 85_000 }, (_, index) => index), 40_000);
+  assert.deepEqual(chunks.map((part) => part.length), [40_000, 40_000, 5_000]);
+});
+
+test('coverage query unions one Search lookup per chunk', () => {
+  const query = buildCoverageQuery('dataset="demo_events"', 'host', 2);
+  assert.equal((query.match(/\| union/g) ?? []).length, 2);
+  assert.match(query, /lookupFile="criblvision_coverage_1"/);
+  assert.match(query, /lookupFile="criblvision_coverage_2"/);
+  assert.match(query, /dataset="\$vt_lookups"/);
+});
+
+test('summary reports found, missing, unexpected, and multi-spelling hosts', () => {
+  const expected = normalizeExpected(
+    parseCsv('host,group,category\nHOST0001,WS-FLEET-A,WEB\nHOST0002,WS-FLEET-A,API'),
+    ['WS-FLEET-A'],
+  );
+  const result = summarize(
+    [
+      { host: 'HOST0001', f: 1, rows: 7, spellings: 2 },
+      { host: 'HOST0002', f: 0, rows: 0, spellings: 0 },
+      { host: 'HOST0009', f: 1, rows: 3, spellings: 1 },
+    ],
+    expected,
+  );
+  assert.equal(result.expected, 2);
+  assert.equal(result.found, 1);
+  assert.equal(result.missingHosts[0].host, 'HOST0002');
+  assert.equal(result.unexpectedCount, 1);
+  assert.equal(result.unexpectedHosts[0].host, 'HOST0009');
+  assert.equal(result.searchRows, 10);
+  assert.equal(result.distinctHosts, 2);
+  assert.deepEqual(result.multiSpellings, ['HOST0001']);
+});

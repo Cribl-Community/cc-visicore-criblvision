@@ -105,6 +105,12 @@ policies:
   - object: '/m/:gid/search/jobs/*'
     actions: ['GET']
 
+  # Coverage page — stores expected host rows as Search lookups and reads them in Search.
+  - object: '/m/:gid/system/lookups'
+    actions: ['GET', 'POST', 'PUT']
+  - object: '/m/:gid/system/lookups/*'
+    actions: ['GET', 'PATCH', 'DELETE']
+
   # Source / Destination drill-in — reads what a group's nodes logged about one
   # Source or Destination (the reason it is unhealthy lives in the node's own log).
   # Worker requests are authorized against the group-equivalent path.

@@ -18,6 +18,7 @@ import { Alerts } from './pages/Alerts';
 import { Nodes } from './pages/Nodes';
 import { Notifications } from './pages/Notifications';
 import { DataValue } from './pages/DataValue';
+import { Coverage } from './pages/Coverage';
 
 export default function App() {
   return (
@@ -42,6 +43,7 @@ export default function App() {
             <Route path="nodes" element={<Nodes />} />
             <Route path="notifications" element={<Notifications />} />
             <Route path="value" element={<DataValue />} />
+            <Route path="coverage" element={<Coverage />} />
           </Route>
         </Routes>
       </AppProvider>

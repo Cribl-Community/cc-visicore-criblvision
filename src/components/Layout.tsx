@@ -69,6 +69,7 @@ const NAV = [
   { to: '/destinations', label: 'Destinations', Icon: IconDest, title: 'Destinations' },
   { to: '/jobs', label: 'Collectors', Icon: IconJobs, title: 'Collection Jobs' },
   { to: '/nodes', label: 'Worker Nodes', Icon: IconNodes, title: 'Worker & Edge Nodes' },
+  { to: '/coverage', label: 'Coverage', Icon: IconNodes, title: 'Coverage' },
   { to: '/alerts', label: 'Alerts', Icon: IconMail, title: 'Alerts' },
   { to: '/notifications', label: 'Notifications', Icon: IconBell, title: 'System Notifications' },
   { to: '/value', label: 'Data Value', Icon: IconValue, title: 'Data Reduction Value' },
