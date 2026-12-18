@@ -106,10 +106,9 @@ export async function getNodeHealth(
   type: string,
   id: string,
   group: string,
-  totalNodes: number,
+  totalNodes?: number,
 ): Promise<NodeHealth> {
   if (IS_DEMO) return demoNodeHealth(group);
-  if (!Number.isFinite(totalNodes) || totalNodes < 0) throw new Error('Group node count is unavailable');
   const key = JSON.stringify(`health.${kind}s:${kind}:${type}:${id}`);
   const base = `group===${JSON.stringify(group)} && !!lastMetrics`;
   const health = `lastMetrics[${key}]`;
@@ -118,7 +117,9 @@ export async function getNodeHealth(
   const failing = `${base} && ${health} === 2`;
   const outEvents = 'lastMetrics["total.out_events"]';
   const page = { limit: FAILING_NODES_SHOWN };
-  const [healthy, warning, failingFlowing, failingNoData] = await Promise.all([
+  const [groupNodes, healthyCount, warning, failingFlowing, failingNoData] = await Promise.all([
+    // The group's workerCount is optional; count the group only when it is missing.
+    totalNodes ?? fetchNodeCount(`group===${JSON.stringify(group)}`),
     fetchNodeCount(healthyFilter),
     fetchNodeCount(warningFilter),
     fetchNodes(`${failing} && ${outEvents} > 0`, page),
@@ -126,6 +127,10 @@ export async function getNodeHealth(
   ]);
   // Nodes with no item health, an unexpected value, or a failing node without an
   // event count fall outside all four filters and are shown as unknown.
-  const unknown = Math.max(0, totalNodes - healthy - warning - failingFlowing.total - failingNoData.total);
+  // Separate requests can count a node that changes state twice; trim healthy
+  // so the parts never exceed the group's node count.
+  const counted = warning + failingFlowing.total + failingNoData.total;
+  const healthy = Math.min(healthyCount, Math.max(0, groupNodes - counted));
+  const unknown = Math.max(0, groupNodes - healthy - counted);
   return { healthy, warning, failingFlowing, failingNoData, unknown };
 }

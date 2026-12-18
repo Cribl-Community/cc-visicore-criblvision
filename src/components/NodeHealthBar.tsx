@@ -41,13 +41,7 @@ export function NodeHealthBar({
   group: string;
   totalNodes?: number;
 }) {
-  const health = useAsync(
-    () =>
-      totalNodes === undefined
-        ? Promise.reject(new Error('Group node count is unavailable'))
-        : getNodeHealth(kind, type, id, group, totalNodes),
-    [kind, type, id, group, totalNodes],
-  );
+  const health = useAsync(() => getNodeHealth(kind, type, id, group, totalNodes), [kind, type, id, group, totalNodes]);
   if (health.loading && !health.data) return <div className="muted">Counting nodes…</div>;
   if (health.error) return <div className="muted">Could not count nodes: {health.error}</div>;
   if (!health.data) return null;
