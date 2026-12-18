@@ -109,7 +109,7 @@ policies:
   - object: '/m/:gid/system/lookups'
     actions: ['GET', 'POST', 'PUT']
   - object: '/m/:gid/system/lookups/*'
-    actions: ['GET', 'PATCH', 'DELETE']
+    actions: ['PATCH', 'DELETE']
 
   # Source / Destination drill-in — reads what a group's nodes logged about one
   # Source or Destination (the reason it is unhealthy lives in the node's own log).
