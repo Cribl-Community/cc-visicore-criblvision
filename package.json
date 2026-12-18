@@ -1,6 +1,7 @@
 {
   "name": "cc-visicore-criblvision",
   "author": "Andrew Hendrix - CriblPacks@VisiCoreTech.com",
+  "license": "Apache-2.0",
   "tags": {
     "product": [
       "edge",
