@@ -187,3 +187,7 @@ src/
               Alerts (SearchAlerts = alert catalog), Nodes, Notifications, DataValue
 config/       policies.yml (declared API access), proxies.yml
 ```
+
+## License
+
+This app is licensed under the [Apache License 2.0](https://github.com/Cribl-Community/cc-visicore-criblvision/blob/main/LICENSE).
