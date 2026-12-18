@@ -131,15 +131,10 @@ export function Coverage() {
   const performRun = useCallback(async (data: NormalizedExpected | null, options: CoveragePrefs) => {
     setBusy(true);
     setRunError(null);
+    setRunData(null);
     try {
-      const result = await runCoverage(
-        data,
-        options.groups,
-        options.validationQuery,
-        options.earliest,
-        options.hostField,
-        options.chunkCount,
-      );
+      const { groups, validationQuery, earliest, hostField, chunkCount } = options;
+      const result = await runCoverage(data, groups, validationQuery, earliest, hostField, chunkCount);
       setRunData(result);
       const counts = result.groupCounts;
       const lastRun = {
