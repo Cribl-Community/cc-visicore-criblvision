@@ -127,10 +127,22 @@ export async function getNodeHealth(
   ]);
   // Nodes with no item health, an unexpected value, or a failing node without an
   // event count fall outside all four filters and are shown as unknown.
-  // Separate requests can count a node that changes state twice; trim healthy
-  // so the parts never exceed the group's node count.
-  const counted = warning + failingFlowing.total + failingNoData.total;
-  const healthy = Math.min(healthyCount, Math.max(0, groupNodes - counted));
-  const unknown = Math.max(0, groupNodes - healthy - counted);
-  return { healthy, warning, failingFlowing, failingNoData, unknown };
+  // Separate requests can count a node that changes state in between twice.
+  // Each part, worst first, takes only what is left of the group's node count,
+  // so the parts never add up to more than the group.
+  let left = groupNodes;
+  const take = (n: number) => {
+    const t = Math.min(n, Math.max(0, left));
+    left -= t;
+    return t;
+  };
+  const takePage = (p: NodePage) => {
+    const total = take(p.total);
+    return { items: p.items.slice(0, total), total };
+  };
+  const noData = takePage(failingNoData);
+  const flowing = takePage(failingFlowing);
+  const warn = take(warning);
+  const healthy = take(healthyCount);
+  return { healthy, warning: warn, failingFlowing: flowing, failingNoData: noData, unknown: Math.max(0, left) };
 }

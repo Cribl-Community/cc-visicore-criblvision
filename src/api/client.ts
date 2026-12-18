@@ -1126,7 +1126,7 @@ export async function updateSearchNotification(searchId: string, n: CriblNotific
 
 export interface SearchRun {
   rows: Record<string, unknown>[];
-  /** Rows the search produced in total; `rows` holds at most the first 50. */
+  /** Rows the search produced in total; `rows` holds at most `maxRows` of them (50 by default). */
   total: number;
 }
 
