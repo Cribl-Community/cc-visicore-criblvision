@@ -20,6 +20,8 @@ import {
 const API_URL = (typeof window !== 'undefined' && window.CRIBL_API_URL) || '';
 const LOOKUPS = '/m/default_search/system/lookups';
 const CHUNK_ROWS = 40_000;
+/** Host rows read back from one coverage search; more would make the counts partial. */
+const MAX_HOST_ROWS = 200_000;
 
 export interface GroupCounts {
   deployed: number;
@@ -85,7 +87,8 @@ export async function uploadExpected(rows: ExpectedHost[]): Promise<number> {
 
     const fileInfo = (await upload.json()) as { filename?: string };
     if (!fileInfo.filename) throw new Error('Lookup upload did not return a temporary filename.');
-    const id = 'criblvision_coverage_' + (index + 1);
+    // Search lookup ids keep the .csv extension; queries name them without it.
+    const id = filename;
     const path = existingIds.has(id) ? LOOKUPS + '/' + encodeURIComponent(id) : LOOKUPS;
     const method = existingIds.has(id) ? 'PATCH' : 'POST';
     await checkedJson(method, path, { id, fileInfo: { filename: fileInfo.filename } });
@@ -135,7 +138,10 @@ export async function runCoverage(
 
   const search = IS_DEMO
     ? { rows: demoCoverageRows as CoverageSearchRow[], total: demoCoverageRows.length }
-    : await runSearch(query, earliest.trim() || '-24h', { timeoutMs: 900_000, maxRows: 200_000 });
+    : await runSearch(query, earliest.trim() || '-24h', { timeoutMs: 900_000, maxRows: MAX_HOST_ROWS });
+  if (search.rows.length >= MAX_HOST_ROWS) {
+    throw new Error('The search returned more than ' + MAX_HOST_ROWS.toLocaleString() + ' hosts. Narrow the search so coverage counts stay exact.');
+  }
   const summary = summarize(search.rows, expected);
   return {
     chunkCount,
