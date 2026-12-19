@@ -6,8 +6,8 @@ This file is for people who build or change the app.
 
 The app runs sandboxed inside Cribl and uses the platform fetch proxy — it never handles
 auth tokens. All access is declared in `config/policies.yml`; monitoring calls are
-read‑only, Alerts manages notification and scheduled-search resources, and the app also
-writes preferences to its app-scoped KV store:
+read‑only, Coverage writes expected-host Search lookups, Alerts manages notification
+and scheduled-search resources, and the app writes preferences to its app-scoped KV store:
 
 - `POST /system/metrics/query` — throughput / dropped / route / pipeline / persistent‑queue / backpressure metrics,
   plus Source and Destination health
@@ -25,8 +25,12 @@ writes preferences to its app-scoped KV store:
   `POST /m/default_search/search/saved/:id/notifications`;
   `PATCH /m/default_search/search/saved/:id/notifications/:notificationId` — list/create/edit/delete scheduled alerts
   and attach/update their notifications
-- `POST /m/default_search/search/jobs`, `GET …/jobs/:id` and `…/results` — the one-off **Run search** in an
-  alert's drill-in
+- `POST /m/default_search/search/jobs`, `GET …/jobs/:id` and `…/results` — Coverage validation and the one-off
+  **Run search** in an alert's drill-in
+- `GET /m/default_search/system/lookups` — existing expected-host lookup chunks
+- `PUT /m/default_search/system/lookups?filename=…` — upload a CSV lookup file
+- `POST /m/default_search/system/lookups`, `PATCH /m/default_search/system/lookups/:id`,
+  `DELETE /m/default_search/system/lookups/:id` — create, update, and remove lookup chunks
 - `GET /w/:wid/system/logs/*` — what a node logged about one Source / Destination (the "why" in its drill-in)
 - `GET /system/logs/search` — each worker group's internal log, for Log Analytics and Persistent Queue Analytics
 - `GET /version`, `/version/show` — git-backed config commits, for the Commit Audit Log
@@ -40,7 +44,7 @@ failed call retries up to three times.
 
 When `window.CRIBL_API_URL` is absent (including `npm run dev`), the app uses `public/fixtures.json` and `src/api/demo/`
 and shows a **DEMO DATA** badge. Demo alert and target changes are stored locally, target tests send no notification,
-and Run search does not execute.
+and neither Coverage validation nor Run search executes.
 
 ## Develop
 
@@ -48,6 +52,7 @@ and Run search does not execute.
 npm install
 npm run dev        # standalone dev server with demo fixtures
 npm run build      # type-check + production build
+npm test           # unit tests
 npm run preview    # serve the production build locally
 npm run lint       # oxlint
 npm run package    # build + create the installable app archive (bumps version)
@@ -69,17 +74,17 @@ src/
   main.tsx    entry; App.tsx (routes), App.css (styles)
   assets/     logo.png
   api/        client.ts (live + fixture data layer), health.ts (Source / Destination health),
-              nodes.ts (node counts and pages), limiter.ts (call limit + 429 back-off), types.ts
-  api/demo/   demo data per topic (series, flows, alerts, jobs, logs, commits, health)
+              nodes.ts (node counts and pages), coverage.ts, limiter.ts (call limit + 429 back-off), types.ts
+  api/demo/   demo data per topic (series, flows, alerts, jobs, logs, commits, health, coverage)
   state/      AppContext.tsx (group / range / refresh)
   hooks/      useAsync.ts (polling fetch), useNodePage.ts (paged node tables)
   lib/        format.ts, metrics.ts, routeHealth.ts, prefs.ts, alertCatalog.ts, fleet.ts,
-              targetTest.ts, webhookTargets.ts
+              coverage.ts, coverage.test.ts, targetTest.ts, webhookTargets.ts
   components/ Layout, ui primitives, icons, FleetMap (host map, per-group health, node panel),
               NodeHealthBar, NodePicker, charts/ (TimeSeriesChart, HealthDonut, Sparkline)
   pages/      Overview, Throughput, DataWpIntrospection, SizingCalculator, LogAnalytics,
               CommitAuditLog, PersistentQueueAnalytics, RoutePipelineReductions,
               Sources + Destinations (IOPage), RouteHealth, Pipelines, Jobs,
-              Alerts (SearchAlerts = alert catalog), Nodes, Notifications, DataValue
+              Alerts (SearchAlerts = alert catalog), Nodes, Coverage, Notifications, DataValue
 config/       policies.yml (declared API access), proxies.yml
 ```

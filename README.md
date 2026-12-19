@@ -13,7 +13,7 @@ A Cribl App Platform app that gives Stream administrators a single, real‑time 
 deployment health. Where the original [CriblVision Pack](https://packs.cribl.io/packs/cribl-criblvision-for-stream)
 re‑implemented the same dashboards three times (Cribl Search / Splunk / Grafana), this
 is one self‑contained web app that talks directly to the Cribl REST API — the dashboards
-run no Search executions and there is no external backend.
+run no Search executions (Coverage and alert drill-ins run one only when you ask) and there is no external backend.
 
 ## Who should use it
 
@@ -24,8 +24,8 @@ or writing searches.
 ## Before you install
 
 Use a Cribl.Cloud workspace with App Platform access. Monitoring pages read Cribl
-Stream data, and scheduled alerts use Cribl Search. Source and Destination alerts
-use native Cribl Notifications.
+Stream data, and Coverage validation and scheduled alerts use Cribl Search. Source and
+Destination alerts use native Cribl Notifications.
 
 ## Install
 
@@ -76,7 +76,9 @@ needed. Alerts are opt-in: nothing is created in your workspace until you enable
 - **Collectors:** Review scheduled and one-time collection jobs, run status,
   failed tasks, and task errors.
 - **Worker Nodes:** Compare worker and Edge fleet health, CPU and memory trends,
-  disk, worker processes, and version drift.
+  disk, worker processes, and version drift. Its **Coverage** tab checks an uploaded
+  expected-host list against the hosts that report, with deployed, connected and sending
+  counts per group.
 - **Alerts:** Enable ready-made alerts, view scheduled alerts, manage native Cribl
   notifications, and add notification targets.
 - **Notifications:** Filter, search, and open recent system messages and fired
@@ -87,7 +89,8 @@ needed. Alerts are opt-in: nothing is created in your workspace until you enable
 Across pages, select a group and time range or refresh on demand. Choose 1h, 6h,
 24h, or 7d; new users start at 1h. The app refreshes 30 seconds after activity
 stops, while hidden tabs wait until visible again. Route Health always covers at
-least two hours; Data Value uses billing days.
+least two hours; Data Value uses billing days. Coverage has
+its own group and time settings and runs only when you ask.
 
 ## Alerts
 
@@ -108,11 +111,15 @@ each scheduled run uses Cribl Search credits.
 - Internal logs, system notices, and configuration commit history.
 - License use, existing scheduled alerts, notifications, and notification
   targets.
+- Coverage reads expected-host lists and Search results on each run, plus node counts
+  for selected groups.
 
 ### Changes
 
 - The app saves preferences when you change the group, time range, stall threshold,
-  cost estimate, or alert email.
+  cost estimate, alert email, or Coverage settings, and after each Coverage run.
+- When you run Coverage with a new list, the app saves it as Search lookups and
+  replaces the previous list.
 - When you enable, edit, pause, or remove an alert, it creates, updates, or deletes
   its scheduled search or notification.
 - When you create, edit, or delete a native notification, the app changes that
@@ -129,12 +136,14 @@ The per-node health bar on Sources and Destinations appears only for Edge fleets
 Stream worker nodes do not report health for each Source or Destination. Disabled
 or stopped Sources and Destinations report no metrics and do not appear in their
 lists. Log Analytics shows worker-group logs, not individual node logs or the
-Leader's own log.
+Leader's own log. Coverage keeps one expected-host list per workspace, so each upload
+replaces the previous one.
 
 ## Release versions
 
 | Version | Changes |
 | --- | --- |
+| 1.11 | Coverage tab: check an expected-host list against the hosts that report. |
 | 1.10 | The per-node health bar fits on narrower screens. |
 | 1.9 | Faster loading on large deployments. Sources and Destinations show health per node, and split failing nodes into those still sending data and those sending none. Calmer auto-refresh. |
 | 1.5 – 1.8 | Alert catalog with an on/off switch per alert, notification options, ServiceNow webhooks and target tests. Overview host map and node-log drill-ins. |
