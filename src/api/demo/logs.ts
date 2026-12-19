@@ -2,9 +2,9 @@
 
 import type { IOLogs, LogEntry } from '../client';
 
-export const LOG_LEVELS = ['error', 'warn', 'info', 'debug', 'silly'] as const;
+const LOG_LEVELS = ['error', 'warn', 'info', 'debug', 'silly'] as const;
 
-export const DEMO_LOG_MESSAGES: Record<string, { level: string; channel: string; message: string; reason?: string; weight: number }[]> = {
+const DEMO_LOG_MESSAGES: Record<string, { level: string; channel: string; message: string; reason?: string; weight: number }[]> = {
   error: [
     { level: 'error', channel: 'outputs', message: 'Failed to send to destination', reason: 'connect ECONNREFUSED 10.0.4.21:9997', weight: 6 },
     { level: 'error', channel: 'inputs', message: 'TLS handshake failed', reason: 'unable to verify the first certificate', weight: 2 },

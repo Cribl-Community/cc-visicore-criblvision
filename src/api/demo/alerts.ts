@@ -3,7 +3,7 @@
 import type { NotificationTarget, SavedSearch } from '../types';
 import type { NotificationWithGroup } from '../client';
 
-export const DEMO_ALERTS_KEY = 'criblvision-demo-alerts';
+const DEMO_ALERTS_KEY = 'criblvision-demo-alerts';
 
 export function loadDemoAlerts(): NotificationWithGroup[] {
   try {
@@ -64,7 +64,7 @@ export function loadDemoTargets(): NotificationTarget[] {
   return [];
 }
 
-export const DEMO_SEARCH_ALERTS_KEY = 'criblvision-demo-search-alerts';
+const DEMO_SEARCH_ALERTS_KEY = 'criblvision-demo-search-alerts';
 
 export function loadDemoSearchAlerts(): SavedSearch[] {
   try {
