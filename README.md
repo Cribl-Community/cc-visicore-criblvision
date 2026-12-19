@@ -33,19 +33,19 @@ run no Search executions and there is no external backend.
 |---|---|
 | **Overview** | KPI tiles (data in/out, reduction, healthy nodes), a **host map** of Worker Groups and Edge Fleets — one hexagon per node, clustered by group, filled by health, CPU, memory, or disk, with each group's Source / Destination health underneath (a group of more than 48 nodes shows a healthy / down bar and hexagons for its first down nodes); click a group name to focus the whole app on it or a hexagon for that node's vitals — live throughput chart, Source/Destination health donuts, top sources / destinations / routes, and a searchable node table loaded one page at a time |
 | **Throughput** | Bytes/events in‑out time series (toggle), dropped‑events trend, per‑group volume & reduction table |
-| **Data WP Introspection** | Events and bytes in / out over time, split by Source or by worker process, plus **CPU % by worker process** — narrow to specific Sources and Destinations with searchable dropdowns |
+| **Data WP Introspection** | Events and bytes in/out over time: input charts split by Source or Worker Process, output charts split by Destination, plus **CPU % by worker process**; narrow to specific Sources and Destinations with searchable dropdowns |
 | **Sizing Calculator** | Estimates the **worker processes you need** from observed throughput and a per-vCPU capacity you set (CPU type and speed) — total throughput, time spent at ≥ 90% CPU by worker process, and processes required by day |
 | **Log Analytics** | Internal log lines by level over time, a level breakdown, the top channel / message pairs, and the raw events — filter by level or search text; click **Errors** or **Warnings** to narrow to that level |
 | **Commit Audit Log** | Git-backed config history: commits over time, authors, and the commit list, filterable |
 | **Persistent Queue Analytics** | Engaged persistent queues, total queue size, what is backpressured right now, queue size by Source / Destination over time, and the persistent-queue log lines |
-| **Route/Pipeline Reductions** | Bytes and events in vs out — and how much each **route or pipeline** removes — with I/O over time and a per-route / per-pipeline breakdown; pick one from the dropdown or by typing its name |
-| **Sources** | Every Source with live health, type, volume in, events, **persistent-queue depth, and backpressure state** — searchable, filterable by health, sortable, expandable to status detail + related error notifications + a deep link into Cribl Stream — plus a **health-by-worker-group** breakdown (groups with no connected nodes are flagged) and, in each row's drill-in, the **node log lines** that say why it is unhealthy |
-| **Routes** | **Route Health**: routes that reported data in the window (at least the last 2 hours) but have gone silent past a configurable stall threshold (default 1 hour) — stalled-first sorting, silent-for durations, and a deep link to the group's routing table |
+| **Route/Pipeline Reductions** | **Routes**: bytes and events in/out, reduction by route, and I/O over time; **Pipelines**: event counts in/out, reduction by pipeline, and I/O over time (pipeline byte I/O is unavailable) |
+| **Sources** | Every Source with live health, type, volume in, events, **persistent-queue depth, and backpressure state** — searchable, filterable by health, sortable, expandable to status detail + related error notifications + a deep link into Cribl Stream — plus a **health-by-worker-group** breakdown (groups with no connected nodes are flagged) and, in each row's drill-in, a **per-node health bar** (healthy, warning, failing with data still flowing, failing with no data, unknown) that names the failing nodes, plus the **node log lines** that say why it is unhealthy |
+| **Routes** | **Route Health**: all routes that reported data in the window (at least the last 2 hours), with routes silent past a configurable stall threshold (default 1 hour) flagged as stalled — stalled-first sorting, silent-for durations, and a deep link to the group's routing table |
 | **Pipelines** | Per-pipeline events in/out, **dropped counts, drop %, and processing errors**, with a Top Droppers panel — spot the pipeline silently eating your events |
-| **Destinations** | Every Destination with health, volume out, **dropped** counts, **persistent-queue depth, and backpressure state** (engaged now / earlier in window) — expandable to status detail + related errors + a deep link into Cribl Stream — with the same **health-by-worker-group** breakdown and **node log lines** as Sources |
+| **Destinations** | Every Destination with health, volume out, **dropped** counts, **persistent-queue depth, and backpressure state** (engaged now / earlier in window) — expandable to status detail + related errors + a deep link into Cribl Stream — with the same **health-by-worker-group** breakdown, **per-node health bar** and **node log lines** as Sources |
 | **Collectors** | Collection & scheduled job runs across groups — state, **failed-task counts**, cron schedules, events/bytes collected, filterable to failures and in-flight runs, **expandable to the actual task errors** (message + stack trace) |
 | **Worker Nodes** | The same **host map** for nodes, then a worker & edge fleet health matrix — **CPU & memory trend sparklines per node**, disk, worker processes, last heartbeat, leader vitals, and a **Config & Version Drift** panel (committed config version, mixed-version and behind-leader detection per group) |
-| **Alerts** | **Alerting** — an **Alert Catalog** of 23 ready-made P1 / P2 / P3 alerts (worker not reporting, no data ingested, unhealthy sources / destinations, blocked outputs, persistent-queue depth, high disk / memory and more) you enable with one click and deliver as a Cribl system notification, an email, or both; a status view of every scheduled-search alert in the workspace; plus native Cribl Notifications (destination unhealthy / backpressure / PQ usage, source no-data / volume thresholds). Cribl evaluates everything server-side, so alerts fire even with the dashboard closed — see [Alerts](#alerts) |
+| **Alerts** | **Alerting** — an **Alert Catalog** of 23 ready-made P1 / P2 / P3 alerts (worker not reporting, no data ingested, unhealthy sources / destinations, blocked outputs, persistent-queue depth, high disk / memory and more) you enable with one click and deliver to any configured notification target, including Cribl system notifications, email, and webhooks; a status view of every scheduled-search alert in the workspace; plus native Cribl Notifications (destination unhealthy / backpressure / PQ usage; source no-data / volume thresholds / PQ usage). Cribl evaluates everything server-side, so alerts fire even with the dashboard closed — see [Alerts](#alerts) |
 | **Notifications** | System errors / warnings / info (failed source inits, zero-volume routes) and fired alerts, titled by the alert and its priority — last 7 days by default, filterable, searchable, expandable to full detail |
 | **Data Value** | Ingest vs delivery ROI: reduction %, estimated savings at your $/GB, monthly/annual projections, 45‑day daily trend, and **License Headroom** — daily ingest trended against the licensed quota with a days‑to‑quota projection |
 
@@ -92,8 +92,8 @@ are removed the next time the page loads.
 
 | Category | Alerts (default priority) |
 |---|---|
-| Worker Nodes | Worker Node Not Reporting to Leader (P1) · Worker Node Status Unhealthy — a node that keeps reconnecting (P1) · High Disk Utilization (P2) · High Memory Utilization (P2) · Worker Count Dropped (P2) · High Heap Memory (P3) · Uneven Worker Load (P3) |
-| Data Flow | No Data Ingested (P1) · No Events Ingested (P1) · Route Zero-Volume Catch-All (P2) · High Event Ingest Rate (P3) · High Event Output Rate (P3) |
+| Worker Nodes | Cribl Worker Node Not Reporting to Leader (P1) · Cribl Worker Node Status Unhealthy (P1) · Cribl Worker High Disk Utilization (P2) · Cribl Worker High Memory Utilization (P2) · Worker Count Dropped (P2) · Cribl Worker High Heap Memory (P3) · Uneven Worker Load (P3) |
+| Data Flow | Cribl - No Data Ingested - Volume Drop - GB (P1) · Cribl - No Events Ingested - EPS Drop (P1) · Route Zero-Volume Catch-All 24h vs prior 24h (P2) · High Event Ingest Rate (P3) · High Event Output Rate (P3) |
 | Sources & Destinations | Source Health Unhealthy (P1) · Destination Health Unhealthy (P1) · Destination Blocked (P1) · Destination Backpressure (P2) · Destination Dropped Events (P2) · Source Processing Errors (P2) · Source Failed Requests (P2) |
 | Persistent Queues | Persistent Queue Nearly Full (P1) · Persistent Queue Buffering (P2) |
 | Collectors | Collector Task Errors (P3) · Collector Jobs Stalled (P3) |
@@ -136,32 +136,41 @@ notification list (and on the app's Notifications page); email is delivered thro
 
 The app runs sandboxed inside Cribl and uses the platform fetch proxy — it never handles
 auth tokens. All access is declared in `config/policies.yml`; monitoring calls are
-read‑only, and the only writes are behind the Alerts page (Notification CRUD and the
-alert catalog's scheduled searches):
+read‑only, Alerts manages notification and scheduled-search resources, and the app also
+writes preferences to its app-scoped KV store:
 
-- `POST /system/metrics/query` — throughput / dropped / route / pipeline / persistent‑queue / backpressure metrics
+- `POST /system/metrics/query` — throughput / dropped / route / pipeline / persistent‑queue / backpressure metrics,
+  plus Source and Destination health
 - `GET /master/groups` — group inventory (incl. committed config versions and node counts)
 - `GET /master/workers`, `/master/summary/workers` — nodes, always as a count or one bounded page (never the whole list), so the app costs about the same on 50 nodes or 50,000
 - `GET /w/:wid/system/metrics` — per‑node recent CPU / memory (sparklines, host map, node panel)
-- `GET /m/:gid/system/inputs|outputs` — per‑group Source/Destination config + authoritative health
-- `GET /m/:gid/jobs` — collection & scheduled job runs (states, failed tasks, cron)
-- `GET|POST /notification-targets` — notification targets (email, system, webhook) for the Alerts page; POST creates the webhook targets (ServiceNow…) added from the alert dialog
-- `GET|POST|PATCH|DELETE /m/:gid/notifications` — the native Cribl Notifications that power email alerts
-- `GET|POST|PATCH|DELETE /m/default_search/search/saved` (+ `/:id/notifications`) — the scheduled searches behind the alert catalog, and their P1 / P2 / P3 labels
-- `POST /m/default_search/search/jobs`, `GET …/jobs/:id` and `…/results` — the one-off **Run search** in an alert's drill-in
+- `GET /m/:gid/system/inputs|outputs` — per-group Source/Destination config for the alert picker and expanded rows;
+  health roll-ups come from `POST /system/metrics/query`
+- `GET /m/:gid/jobs` — collection and scheduled job runs (states, cron); `GET /m/:gid/jobs/:id/errors` —
+  failed-task details
+- `GET|POST /notification-targets` — list/create targets; `DELETE /notification-targets/:id` — remove a target
+- `GET|POST /m/:gid/notifications`; `PATCH|DELETE /m/:gid/notifications/:id` — native Cribl Notifications used
+  by Alerts
+- `GET|POST /m/default_search/search/saved`; `PATCH|DELETE /m/default_search/search/saved/:id`;
+  `POST /m/default_search/search/saved/:id/notifications`;
+  `PATCH /m/default_search/search/saved/:id/notifications/:notificationId` — list/create/edit/delete scheduled alerts
+  and attach/update their notifications
+- `POST /m/default_search/search/jobs`, `GET …/jobs/:id` and `…/results` — the one-off **Run search** in an
+  alert's drill-in
 - `GET /w/:wid/system/logs/*` — what a node logged about one Source / Destination (the "why" in its drill-in)
 - `GET /system/logs/search` — each worker group's internal log, for Log Analytics and Persistent Queue Analytics
 - `GET /version`, `/version/show` — git-backed config commits, for the Commit Audit Log
 - `GET /system/messages` — system notifications (errors / warnings / info)
 - `GET /system/info`, `/system/licenses/usage`, `/system/licenses` — leader vitals, daily usage & quota
-- App‑scoped KV store (`/kvstore/vision/prefs`) — persisted UI preferences
+- `GET|PUT /kvstore/vision/prefs` — read/save UI preferences in the app‑scoped KV store
 
-At most ten API calls run at once. If the leader answers `429 Too Many Requests`, no new
-call starts until its `Retry-After` has passed, and the call that got it retries (up to three times).
+At most ten calls through the shared API limiter run at once; debounced preference KV writes bypass it. After a `429`,
+new limited calls wait for `Retry-After` (5 seconds by default if missing or invalid, capped at 300 seconds), and the
+failed call retries up to three times.
 
-When run standalone (`npm run dev`, no Cribl host) it falls back to captured demo
-fixtures in `public/fixtures.json`, so the full UI is viewable without a live leader — a
-**DEMO DATA** badge is shown in that mode.
+When `window.CRIBL_API_URL` is absent (including `npm run dev`), the app uses `public/fixtures.json` and `src/api/demo/`
+and shows a **DEMO DATA** badge. Demo alert and target changes are stored locally, target tests send no notification,
+and Run search does not execute.
 
 ## Develop
 
@@ -183,12 +192,17 @@ Every pull request runs `npm run lint`, `npm run build` and, when a test script 
 
 ```
 src/
-  api/        client.ts (live + fixture data layer), types.ts
+  main.tsx    entry; App.tsx (routes), App.css (styles)
+  assets/     logo.png
+  api/        client.ts (live + fixture data layer), health.ts (Source / Destination health),
+              nodes.ts (node counts and pages), limiter.ts (call limit + 429 back-off), types.ts
+  api/demo/   demo data per topic (series, flows, alerts, jobs, logs, commits, health)
   state/      AppContext.tsx (group / range / refresh)
-  hooks/      useAsync.ts (polling fetch)
-  lib/        format.ts, metrics.ts, routeHealth.ts, prefs.ts, alertCatalog.ts, fleet.ts
-  components/ Layout, ui primitives, FleetMap (host map, per-group health, node panel),
-              charts/ (TimeSeriesChart, HealthDonut, Sparkline)
+  hooks/      useAsync.ts (polling fetch), useNodePage.ts (paged node tables)
+  lib/        format.ts, metrics.ts, routeHealth.ts, prefs.ts, alertCatalog.ts, fleet.ts,
+              targetTest.ts, webhookTargets.ts
+  components/ Layout, ui primitives, icons, FleetMap (host map, per-group health, node panel),
+              NodeHealthBar, NodePicker, charts/ (TimeSeriesChart, HealthDonut, Sparkline)
   pages/      Overview, Throughput, DataWpIntrospection, SizingCalculator, LogAnalytics,
               CommitAuditLog, PersistentQueueAnalytics, RoutePipelineReductions,
               Sources + Destinations (IOPage), RouteHealth, Pipelines, Jobs,
