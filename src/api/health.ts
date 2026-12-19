@@ -5,13 +5,13 @@ import type { Health, MetricRow } from './types';
 import {
   IS_DEMO,
   fetchNodeCount,
-  getInputStatus,
-  getOutputStatus,
+  fetchNodes,
   runQuery,
-  tag,
   whereForGroup,
   type IOStatusWithGroup,
+  type NodePage,
 } from './client';
+import { demoIOStatuses, demoNodeHealth } from './demo/health';
 
 export interface IOStatuses {
   items: IOStatusWithGroup[];
@@ -45,12 +45,7 @@ const HEALTH_BY_VALUE: Health[] = ['Green', 'Yellow', 'Red'];
  * wins. If the query fails, every group is reported failed: unknown, not healthy.
  */
 export async function getIOStatuses(kind: 'input' | 'output', groupIds: string[]): Promise<IOStatuses> {
-  if (IS_DEMO) {
-    const lists = await Promise.all(
-      groupIds.map(async (g) => tag(await (kind === 'input' ? getInputStatus(g) : getOutputStatus(g)), g)),
-    );
-    return { items: lists.flat(), failed: [] };
-  }
+  if (IS_DEMO) return demoIOStatuses(kind, groupIds);
   if (groupIds.length === 0) return { items: [], failed: [] };
   let rows: MetricRow[];
   try {
@@ -78,37 +73,76 @@ export async function getIOStatuses(kind: 'input' | 'output', groupIds: string[]
   return { items: [...worst.values()].map((w) => w.item), failed: [] };
 }
 
-/** How many nodes report one Source or Destination as healthy, warning or failing. */
-export interface NodeHealthCounts {
+/** Failing nodes listed by name under each count. */
+const FAILING_NODES_SHOWN = 10;
+
+/**
+ * How one Source or Destination is doing on each node of its group. Failing
+ * nodes are split by whether they still delivered data, and a few of each are
+ * named so a blocked node can be found.
+ */
+export interface NodeHealth {
   healthy: number;
   warning: number;
-  failing: number;
+  /** Failing nodes whose last heartbeat shows events delivered. */
+  failingFlowing: NodePage;
+  /** Failing nodes that delivered nothing, as a firewall block would. */
+  failingNoData: NodePage;
+  /** Nodes without a valid item health signal or, when failing, event count. */
+  unknown: number;
 }
 
 /**
  * Live per-node health of one Source or Destination. Each node's heartbeat
  * carries its own health per item in `lastMetrics`, keyed
  * "health.outputs:output:<type>:<id>" (0 healthy, 1 warning, 2 failing), the
- * same value the Edge Nodes page filters on. Three count calls, run only when
- * a row is opened; all zero means no node reports the item.
+ * same value the Edge Nodes page filters on. Group workerCount supplies the
+ * denominator so missing or invalid item health is counted as unknown. A
+ * failing node is split by its node-wide `total.out_events` metric. Four calls
+ * run only when a row is opened.
  */
-export async function getNodeHealthCounts(
+export async function getNodeHealth(
   kind: 'input' | 'output',
   type: string,
   id: string,
   group: string,
-): Promise<NodeHealthCounts> {
-  if (IS_DEMO) {
-    await new Promise((r) => setTimeout(r, 400));
-    return { healthy: 37, warning: 2, failing: 1 };
-  }
+  totalNodes?: number,
+): Promise<NodeHealth> {
+  if (IS_DEMO) return demoNodeHealth(group);
   const key = JSON.stringify(`health.${kind}s:${kind}:${type}:${id}`);
-  const base = `group===${JSON.stringify(group)} && !!lastMetrics && lastMetrics[${key}] !== undefined`;
-  const [total, warning, failing] = await Promise.all([
-    fetchNodeCount(base),
-    fetchNodeCount(`${base} && lastMetrics[${key}] === 1`),
-    fetchNodeCount(`${base} && lastMetrics[${key}] === 2`),
+  const base = `group===${JSON.stringify(group)} && !!lastMetrics`;
+  const health = `lastMetrics[${key}]`;
+  const healthyFilter = `${base} && ${health} === 0`;
+  const warningFilter = `${base} && ${health} === 1`;
+  const failing = `${base} && ${health} === 2`;
+  const outEvents = 'lastMetrics["total.out_events"]';
+  const page = { limit: FAILING_NODES_SHOWN };
+  const [groupNodes, healthyCount, warning, failingFlowing, failingNoData] = await Promise.all([
+    // The group's workerCount is optional; count the group only when it is missing.
+    totalNodes ?? fetchNodeCount(`group===${JSON.stringify(group)}`),
+    fetchNodeCount(healthyFilter),
+    fetchNodeCount(warningFilter),
+    fetchNodes(`${failing} && ${outEvents} > 0`, page),
+    fetchNodes(`${failing} && ${outEvents} === 0`, page),
   ]);
-  // The counts are separate requests, so a node changing state between them can't push healthy below zero.
-  return { healthy: Math.max(0, total - warning - failing), warning, failing };
+  // Nodes with no item health, an unexpected value, or a failing node without an
+  // event count fall outside all four filters and are shown as unknown.
+  // Separate requests can count a node that changes state in between twice.
+  // Each part, worst first, takes only what is left of the group's node count,
+  // so the parts never add up to more than the group.
+  let left = groupNodes;
+  const take = (n: number) => {
+    const t = Math.min(n, Math.max(0, left));
+    left -= t;
+    return t;
+  };
+  const takePage = (p: NodePage) => {
+    const total = take(p.total);
+    return { items: p.items.slice(0, total), total };
+  };
+  const noData = takePage(failingNoData);
+  const flowing = takePage(failingFlowing);
+  const warn = take(warning);
+  const healthy = take(healthyCount);
+  return { healthy, warning: warn, failingFlowing: flowing, failingNoData: noData, unknown: Math.max(0, left) };
 }
