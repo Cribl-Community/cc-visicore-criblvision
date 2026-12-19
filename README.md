@@ -39,10 +39,10 @@ run no Search executions and there is no external backend.
 | **Commit Audit Log** | Git-backed config history: commits over time, authors, and the commit list, filterable |
 | **Persistent Queue Analytics** | Engaged persistent queues, total queue size, what is backpressured right now, queue size by Source / Destination over time, and the persistent-queue log lines |
 | **Route/Pipeline Reductions** | Bytes and events in vs out — and how much each **route or pipeline** removes — with I/O over time and a per-route / per-pipeline breakdown; pick one from the dropdown or by typing its name |
-| **Sources** | Every Source with live health, type, volume in, events, **persistent-queue depth, and backpressure state** — searchable, filterable by health, sortable, expandable to status detail + related error notifications + a deep link into Cribl Stream — plus a **health-by-worker-group** breakdown (groups with no connected nodes are flagged) and, in each row's drill-in, the **node log lines** that say why it is unhealthy |
+| **Sources** | Every Source with live health, type, volume in, events, **persistent-queue depth, and backpressure state** — searchable, filterable by health, sortable, expandable to status detail + related error notifications + a deep link into Cribl Stream — plus a **health-by-worker-group** breakdown (groups with no connected nodes are flagged) and, in each row's drill-in, a **per-node health bar** (healthy, warning, failing with data still flowing, failing with no data, unknown) that names the failing nodes, plus the **node log lines** that say why it is unhealthy |
 | **Routes** | **Route Health**: routes that reported data in the window (at least the last 2 hours) but have gone silent past a configurable stall threshold (default 1 hour) — stalled-first sorting, silent-for durations, and a deep link to the group's routing table |
 | **Pipelines** | Per-pipeline events in/out, **dropped counts, drop %, and processing errors**, with a Top Droppers panel — spot the pipeline silently eating your events |
-| **Destinations** | Every Destination with health, volume out, **dropped** counts, **persistent-queue depth, and backpressure state** (engaged now / earlier in window) — expandable to status detail + related errors + a deep link into Cribl Stream — with the same **health-by-worker-group** breakdown and **node log lines** as Sources |
+| **Destinations** | Every Destination with health, volume out, **dropped** counts, **persistent-queue depth, and backpressure state** (engaged now / earlier in window) — expandable to status detail + related errors + a deep link into Cribl Stream — with the same **health-by-worker-group** breakdown, **per-node health bar** and **node log lines** as Sources |
 | **Collectors** | Collection & scheduled job runs across groups — state, **failed-task counts**, cron schedules, events/bytes collected, filterable to failures and in-flight runs, **expandable to the actual task errors** (message + stack trace) |
 | **Worker Nodes** | The same **host map** for nodes, then a worker & edge fleet health matrix — **CPU & memory trend sparklines per node**, disk, worker processes, last heartbeat, leader vitals, and a **Config & Version Drift** panel (committed config version, mixed-version and behind-leader detection per group) |
 | **Alerts** | **Alerting** — an **Alert Catalog** of 23 ready-made P1 / P2 / P3 alerts (worker not reporting, no data ingested, unhealthy sources / destinations, blocked outputs, persistent-queue depth, high disk / memory and more) you enable with one click and deliver as a Cribl system notification, an email, or both; a status view of every scheduled-search alert in the workspace; plus native Cribl Notifications (destination unhealthy / backpressure / PQ usage, source no-data / volume thresholds). Cribl evaluates everything server-side, so alerts fire even with the dashboard closed — see [Alerts](#alerts) |
@@ -160,8 +160,8 @@ At most ten API calls run at once. If the leader answers `429 Too Many Requests`
 call starts until its `Retry-After` has passed, and the call that got it retries (up to three times).
 
 When run standalone (`npm run dev`, no Cribl host) it falls back to captured demo
-fixtures in `public/fixtures.json`, so the full UI is viewable without a live leader — a
-**DEMO DATA** badge is shown in that mode.
+fixtures in `public/fixtures.json` and the generated demo data in `src/api/demo/`, so the full
+UI is viewable without a live leader — a **DEMO DATA** badge is shown in that mode.
 
 ## Develop
 
@@ -183,12 +183,15 @@ Every pull request runs `npm run lint`, `npm run build` and, when a test script 
 
 ```
 src/
-  api/        client.ts (live + fixture data layer), types.ts
+  api/        client.ts (live + fixture data layer), health.ts (Source / Destination health),
+              nodes.ts (node counts and pages), limiter.ts (call limit + 429 back-off), types.ts
+  api/demo/   demo data per topic (series, flows, alerts, jobs, logs, commits, health)
   state/      AppContext.tsx (group / range / refresh)
-  hooks/      useAsync.ts (polling fetch)
-  lib/        format.ts, metrics.ts, routeHealth.ts, prefs.ts, alertCatalog.ts, fleet.ts
-  components/ Layout, ui primitives, FleetMap (host map, per-group health, node panel),
-              charts/ (TimeSeriesChart, HealthDonut, Sparkline)
+  hooks/      useAsync.ts (polling fetch), useNodePage.ts (paged node tables)
+  lib/        format.ts, metrics.ts, routeHealth.ts, prefs.ts, alertCatalog.ts, fleet.ts,
+              targetTest.ts, webhookTargets.ts
+  components/ Layout, ui primitives, icons, FleetMap (host map, per-group health, node panel),
+              NodeHealthBar, NodePicker, charts/ (TimeSeriesChart, HealthDonut, Sparkline)
   pages/      Overview, Throughput, DataWpIntrospection, SizingCalculator, LogAnalytics,
               CommitAuditLog, PersistentQueueAnalytics, RoutePipelineReductions,
               Sources + Destinations (IOPage), RouteHealth, Pipelines, Jobs,
