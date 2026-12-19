@@ -58,7 +58,7 @@ export function NodeHealthBar({
   if (total === unknown) return null;
   const pct = (n: number) => `${((n * 100) / total).toFixed(1)}%`;
   return (
-    <div style={{ marginBottom: 14 }}>
+    <div style={{ marginBottom: 14, maxWidth: 'calc(100cqi - 50px)' }}>
       <div className="section-title" style={{ margin: '0 0 8px' }}>
         Nodes · {total.toLocaleString()} total
       </div>
@@ -67,7 +67,7 @@ export function NodeHealthBar({
           <div key={p.label} style={{ width: pct(p.nodes), background: p.color }} />
         ))}
       </div>
-      <div style={{ display: 'flex', gap: 16, marginTop: 6, fontSize: 12.5 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 6, fontSize: 12.5 }}>
         {parts.map((p) => (
           <span key={p.label}>
             <span style={{ color: p.color }}>●</span> {p.label} {p.nodes.toLocaleString()} ({pct(p.nodes)})
