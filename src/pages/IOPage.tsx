@@ -368,7 +368,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
           ) : status.error ? (
             <ErrorBanner message={status.error} />
           ) : (
-            <div className="table-wrap">
+            <div className="table-wrap" style={{ containerType: 'inline-size' }}>
               <table className="data">
                 <thead>
                   <tr>
