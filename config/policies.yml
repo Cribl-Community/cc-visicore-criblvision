@@ -8,8 +8,6 @@ policies:
   # Worker groups / edge fleets inventory
   - object: '/master/groups'
     actions: ['GET']
-  - object: '/master/groups/*'
-    actions: ['GET']
 
   # Worker & edge node health, CPU/mem/disk, versions
   - object: '/master/workers'
@@ -54,19 +52,10 @@ policies:
   - object: '/version/show'
     actions: ['GET']
 
-  # Per-group Source and Destination config + authoritative runtime health
-  # (status.health on these endpoints reflects real connection health)
+  # Per-group Source and Destination config, for the alert picker and expanded rows
   - object: '/m/:gid/system/inputs'
     actions: ['GET']
   - object: '/m/:gid/system/outputs'
-    actions: ['GET']
-  - object: '/m/:gid/system/status/inputs'
-    actions: ['GET']
-  - object: '/m/:gid/system/status/outputs'
-    actions: ['GET']
-  - object: '/m/:gid/health'
-    actions: ['GET']
-  - object: '/health'
     actions: ['GET']
 
   # Collection & scheduled job status + per-run task errors for the Collectors page
@@ -84,11 +73,11 @@ policies:
   # DELETE removes webhook targets from the same page (never the built-in
   # system_email / system_notifications targets).
   - object: '/notification-targets/*'
-    actions: ['GET', 'DELETE']
+    actions: ['DELETE']
   - object: '/m/:gid/notifications'
     actions: ['GET', 'POST']
   - object: '/m/:gid/notifications/*'
-    actions: ['GET', 'PATCH', 'DELETE']
+    actions: ['PATCH', 'DELETE']
 
   # Alert catalog — CriblVision creates scheduled searches in Cribl Search (always
   # the default_search group) with an email notification, and reads the existing
@@ -96,7 +85,7 @@ policies:
   - object: '/m/:gid/search/saved'
     actions: ['GET', 'POST']
   - object: '/m/:gid/search/saved/*'
-    actions: ['GET', 'POST', 'PATCH', 'DELETE']
+    actions: ['POST', 'PATCH', 'DELETE']
 
   # Alert drill-in — "Run search" executes an alert's query once in Cribl Search
   # and shows the rows inline, so its logic can be checked or edited safely.
