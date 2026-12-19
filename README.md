@@ -15,6 +15,12 @@ re‑implemented the same dashboards three times (Cribl Search / Splunk / Grafan
 is one self‑contained web app that talks directly to the Cribl REST API — the dashboards
 run no Search executions and there is no external backend.
 
+## Who should use it
+
+Cribl Stream and Edge administrators who want one place to check deployment health:
+traffic, Sources, Destinations, worker nodes and alerts, without building dashboards
+or writing searches.
+
 ## Before you install
 
 Use a Cribl.Cloud workspace with App Platform access. Monitoring pages read Cribl
@@ -32,6 +38,14 @@ and in Cribl go to **Manage → App Platform → Add App → Import from File** 
 
 Once installed and shared, the app runs on live data automatically — no configuration
 needed. Alerts are opt-in: nothing is created in your workspace until you enable one.
+
+## How to use
+
+1. Open **CriblVision** from **App Platform** once an admin has installed and shared it.
+2. Pick a worker group or Edge fleet and a time range at the top of the page.
+3. Start on **Overview**. Open **Sources**, **Destinations** or **Worker Nodes**, and
+   click a row for its details.
+4. To get alerted, open **Alerts**, turn on an alert's switch, and choose who to notify.
 
 ## What you get
 
@@ -116,6 +130,19 @@ Stream worker nodes do not report health for each Source or Destination. Disable
 or stopped Sources and Destinations report no metrics and do not appear in their
 lists. Log Analytics shows worker-group logs, not individual node logs or the
 Leader's own log.
+
+## Release versions
+
+| Version | Changes |
+| --- | --- |
+| 1.10 | The per-node health bar fits on narrower screens. |
+| 1.9 | Faster loading on large deployments. Sources and Destinations show health per node, and split failing nodes into those still sending data and those sending none. Calmer auto-refresh. |
+| 1.5 – 1.8 | Alert catalog with an on/off switch per alert, notification options, ServiceNow webhooks and target tests. Overview host map and node-log drill-ins. |
+| 1.4 | Six dashboards ported from CriblVision for Splunk. |
+| 1.1 – 1.3 | First releases: the core monitoring pages, native email alerts and saved preferences. Renamed CriblVision in 1.3. |
+
+Full notes for each release are on the
+[releases page](https://github.com/Cribl-Community/cc-visicore-criblvision/releases).
 
 ## Development
 
