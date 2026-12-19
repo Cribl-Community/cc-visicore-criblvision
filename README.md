@@ -9,12 +9,11 @@
 
 ![CriblVision — Deployment Overview](https://raw.githubusercontent.com/Cribl-Community/cc-visicore-criblvision/main/docs/overview.svg)
 
-A Cribl App Platform app that gives Stream administrators a single, real‑time
-view of deployment health. Where the original
-[CriblVision Pack](https://packs.cribl.io/packs/cribl-criblvision-for-stream)
-re‑implemented the same dashboards three times (Cribl Search / Splunk /
-Grafana), this is one self‑contained web app that talks directly to the Cribl REST
-API — the dashboards run no Search executions and there is no external backend.
+A Cribl App Platform app that gives Stream administrators a single, real‑time view of
+deployment health. Where the original [CriblVision Pack](https://packs.cribl.io/packs/cribl-criblvision-for-stream)
+re‑implemented the same dashboards three times (Cribl Search / Splunk / Grafana), this
+is one self‑contained web app that talks directly to the Cribl REST API — the dashboards
+run no Search executions and there is no external backend.
 
 ## Before you install
 
@@ -28,13 +27,11 @@ CriblVision runs on the Cribl App Platform, which is part of Cribl.Cloud.
 
 Install it from the Cribl Packs Dispensary, or grab the app archive from the
 [latest release](https://github.com/Cribl-Community/cc-visicore-criblvision/releases/latest)
-and in Cribl go to **Manage → App Platform → Add App → Import from File** to
-upload the `.tgz`. **Import from URL** also works: paste the `.tgz` link copied
-from that release page.
+and in Cribl go to **Manage → App Platform → Add App → Import from File** to upload the
+`.tgz`. **Import from URL** also works: paste the `.tgz` link copied from that release page.
 
-Once installed and shared, the app runs on live data automatically — no
-configuration needed. Alerts are opt-in: nothing is created in your workspace
-until you enable one.
+Once installed and shared, the app runs on live data automatically — no configuration
+needed. Alerts are opt-in: nothing is created in your workspace until you enable one.
 
 ## What you get
 
@@ -135,18 +132,14 @@ Built by Andrew Hendrix and Jacob Evans.
 
 ### Community Built
 
-This app is provided as a community contribution by VisiCore Tech and is
-supported on a best-effort basis. It does not carry an official support
-commitment from Cribl.
+This app is provided as a community contribution by VisiCore Tech and is supported on a best-effort basis. It does not
+carry an official support commitment from Cribl.
 
 ## Contributing to the App
 
-To report an issue, request an enhancement, or contribute, please open an issue
-or pull request in the
-[GitHub repository](https://github.com/Cribl-Community/cc-visicore-criblvision),
-or connect with **VisiCore Tech** on
-[Cribl Community Slack](https://cribl-community.slack.com) or at
-<CriblPacks@VisiCoreTech.com>.
+To report an issue, request an enhancement, or contribute, please open an issue or pull request in the
+[GitHub repository](https://github.com/Cribl-Community/cc-visicore-criblvision), or connect with **VisiCore Tech** on
+[Cribl Community Slack](https://cribl-community.slack.com) or at <CriblPacks@VisiCoreTech.com>.
 
 ## License
 
