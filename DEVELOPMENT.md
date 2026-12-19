@@ -53,6 +53,9 @@ npm run lint       # oxlint
 npm run package    # build + create the installable app archive (bumps version)
 ```
 
+When a change bumps the version, update the README's **Release versions** table in the same
+pull request: one short line per minor version.
+
 Install the resulting archive from **Cribl → Manage → App Platform**. Once installed,
 `window.CRIBL_API_URL` is present and the app switches to live data automatically.
 
