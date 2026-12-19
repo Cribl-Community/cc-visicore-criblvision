@@ -202,10 +202,18 @@ VisiCore Tech - <CriblPacks@VisiCoreTech.com>
 
 Built by Andrew Hendrix and Jacob Evans.
 
+## Support
+
+### Community Built
+
+This app is provided as a community contribution by VisiCore Tech and is supported on a best-effort basis. It does not
+carry an official support commitment from Cribl.
+
 ## Contributing to the App
 
-To contribute to this App, or to report any issues or enhancement requests, please connect with **VisiCore Tech** on
-[Cribl Community Slack](https://cribl-community.slack.com) or email us at: <CriblPacks@visicoretech.com>.
+To report an issue, request an enhancement, or contribute, please open an issue or pull request in the
+[GitHub repository](https://github.com/Cribl-Community/cc-visicore-criblvision), or connect with **VisiCore Tech** on
+[Cribl Community Slack](https://cribl-community.slack.com) or at <CriblPacks@VisiCoreTech.com>.
 
 ## License
 
