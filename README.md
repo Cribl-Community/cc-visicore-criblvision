@@ -147,7 +147,7 @@ Full notes for each release are on the
 ## Development
 
 For setup commands, app design, and project structure, see
-[DEVELOPMENT.md](https://github.com/Cribl-Community/cc-visicore-criblvision/blob/main/DEVELOPMENT.md).
+[docs/DEVELOPMENT.md](https://github.com/Cribl-Community/cc-visicore-criblvision/blob/main/docs/DEVELOPMENT.md).
 
 ## Author
 
