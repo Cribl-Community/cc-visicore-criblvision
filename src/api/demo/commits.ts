@@ -2,7 +2,7 @@
 
 import type { CommitDetail, CommitInfo } from '../client';
 
-export const DEMO_COMMITS: { author: string; email: string; message: string; hoursAgo: number }[] = [
+const DEMO_COMMITS: { author: string; email: string; message: string; hoursAgo: number }[] = [
   { author: 'j.woger', email: 'j.woger@example.com', message: 'Update pipeline: syslog-clean — drop debug fields', hoursAgo: 2 },
   { author: 'a.chen', email: 'a.chen@example.com', message: 'Add destination: splunk-hec-dr', hoursAgo: 9 },
   { author: 'j.woger', email: 'j.woger@example.com', message: 'Increase persistent queue size on AIO_Splunk', hoursAgo: 26 },
@@ -13,7 +13,7 @@ export const DEMO_COMMITS: { author: string; email: string; message: string; hou
   { author: 'a.chen', email: 'a.chen@example.com', message: 'Remove unused lookup: legacy_hostmap', hoursAgo: 148 },
 ];
 
-export const DEMO_HASHES = ['a3f9c21', 'e71b04d', '9c2a8f1', '4d6e0b7', 'f0a3c88', '2b7d1e4', '8c5f0a2', '1e9b3d6'];
+const DEMO_HASHES = ['a3f9c21', 'e71b04d', '9c2a8f1', '4d6e0b7', 'f0a3c88', '2b7d1e4', '8c5f0a2', '1e9b3d6'];
 
 export function demoCommitHistory(): CommitInfo[] {
   const nowMs = Date.now();

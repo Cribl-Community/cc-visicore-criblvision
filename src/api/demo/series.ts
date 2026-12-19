@@ -9,7 +9,7 @@ export async function demoWorkers(): Promise<WorkerNode[]> {
 }
 
 /** A stable number from 0 to 996 per id, so each demo object keeps its own profile. */
-export function demoHash(id: string): number {
+function demoHash(id: string): number {
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997;
   return h;
@@ -20,7 +20,7 @@ export function demoJitter(seed: number, end: number): number {
   return 0.75 + 0.5 * Math.abs(Math.sin(end / 977 + seed));
 }
 
-export function demoSeededJitter(id: string, end: number): number {
+function demoSeededJitter(id: string, end: number): number {
   return demoJitter(demoHash(id), end);
 }
 
