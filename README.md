@@ -200,6 +200,8 @@ config/       policies.yml (declared API access), proxies.yml
 
 VisiCore Tech - <CriblPacks@VisiCoreTech.com>
 
+Built by Andrew Hendrix and Jacob Evans.
+
 ## Contributing to the App
 
 To contribute to this App, or to report any issues or enhancement requests, please connect with **VisiCore Tech** on
