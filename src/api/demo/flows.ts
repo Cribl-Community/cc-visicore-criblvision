@@ -62,7 +62,7 @@ export function demoPQSeries(
 // Demo mode has no captured route metrics, so synthesize per-route samples:
 // steady senders plus a couple that went quiet, mirroring what the live
 // query returns. `silentSeconds` is how long ago the route stopped reporting.
-export const DEMO_ROUTES = [
+const DEMO_ROUTES = [
   { route: 'default', group: 'default', eps: 1400, Bps: 980_000 },
   { route: 'syslog-to-s3', group: 'default', eps: 620, Bps: 710_000 },
   { route: 'firewall-archive', group: 'default', eps: 240, Bps: 380_000, silentSeconds: 3.4 * 3600 },
@@ -76,7 +76,7 @@ export const DEMO_ROUTES = [
 // itself, distinct from a downstream pipeline's own reduction) — mirrors the
 // Splunk dashboard's Route mode, which reports both in and out for routes
 // (unlike pipelines, which only report event counts, no bytes, in core metrics).
-export const DEMO_ROUTE_REDUCTION: Record<string, number> = {
+const DEMO_ROUTE_REDUCTION: Record<string, number> = {
   default: 0,
   'syslog-to-s3': 0.08,
   'firewall-archive': 0.42,
@@ -115,7 +115,7 @@ export function demoRouteRows(group: string | 'all', rangeSeconds: number, bucke
 }
 
 // Demo pipelines: mostly clean, one dropping heavily (a filter pipeline), one erroring.
-export const DEMO_PIPELINES = [
+const DEMO_PIPELINES = [
   { id: 'passthru', group: 'default', eps: 1200, dropPct: 0, errPct: 0 },
   { id: 'syslog-clean', group: 'default', eps: 640, dropPct: 0.35, errPct: 0 },
   { id: 'firewall-filter', group: 'default', eps: 410, dropPct: 0.82, errPct: 0 },
