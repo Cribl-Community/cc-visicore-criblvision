@@ -196,6 +196,25 @@ src/
 config/       policies.yml (declared API access), proxies.yml
 ```
 
+## Author
+
+VisiCore Tech - <CriblPacks@VisiCoreTech.com>
+
+Built by Andrew Hendrix and Jacob Evans.
+
+## Support
+
+### Community Built
+
+This app is provided as a community contribution by VisiCore Tech and is supported on a best-effort basis. It does not
+carry an official support commitment from Cribl.
+
+## Contributing to the App
+
+To report an issue, request an enhancement, or contribute, please open an issue or pull request in the
+[GitHub repository](https://github.com/Cribl-Community/cc-visicore-criblvision), or connect with **VisiCore Tech** on
+[Cribl Community Slack](https://cribl-community.slack.com) or at <CriblPacks@VisiCoreTech.com>.
+
 ## License
 
 This app is licensed under the [Apache License 2.0](https://github.com/Cribl-Community/cc-visicore-criblvision/blob/main/LICENSE).
