@@ -196,10 +196,14 @@ src/
 config/       policies.yml (declared API access), proxies.yml
 ```
 
-## Authors
+## Author
 
-- Andrew Hendrix - CriblPacks@VisiCoreTech.com
-- Jacob Evans - jevans@visicoretech.com
+VisiCore Tech - <CriblPacks@VisiCoreTech.com>
+
+## Contributing to the App
+
+To contribute to this App, or to report any issues or enhancement requests, please connect with **VisiCore Tech** on
+[Cribl Community Slack](https://cribl-community.slack.com) or email us at: <CriblPacks@visicoretech.com>.
 
 ## License
 
