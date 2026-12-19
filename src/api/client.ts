@@ -1126,13 +1126,15 @@ export async function updateSearchNotification(searchId: string, n: CriblNotific
 
 export interface SearchRun {
   rows: Record<string, unknown>[];
-  /** Rows the search produced in total; `rows` holds at most the first 50. */
+  /** Rows the search produced in total; `rows` holds at most `maxRows` of them (50 by default). */
   total: number;
 }
 
 const SEARCH_JOBS = '/m/default_search/search/jobs';
 const SEARCH_POLL_MS = 1000;
 const SEARCH_TIMEOUT_MS = 120_000;
+/** Rows per results request when a caller asks for more than one page. */
+const SEARCH_PAGE_ROWS = 10_000;
 
 /** Cribl wraps query errors as a JSON string inside `message`; dig the text out. */
 async function searchError(res: Response): Promise<string> {
@@ -1153,8 +1155,15 @@ async function searchError(res: Response): Promise<string> {
 /**
  * Run a one-off Cribl Search job and return its first rows — the same query an
  * alert runs on its schedule, so a result here is what the alert would act on.
+ * Defaults: a 2-minute wait and the first 50 rows. `maxRows` above one page is
+ * read in pages.
  */
-export async function runSearch(query: string, earliest: string): Promise<SearchRun> {
+export async function runSearch(
+  query: string,
+  earliest: string,
+  opts: { timeoutMs?: number; maxRows?: number } = {},
+): Promise<SearchRun> {
+  const { timeoutMs = SEARCH_TIMEOUT_MS, maxRows = 50 } = opts;
   if (IS_DEMO) {
     await new Promise((r) => setTimeout(r, 400));
     return { rows: [], total: 0 };
@@ -1169,26 +1178,34 @@ export async function runSearch(query: string, earliest: string): Promise<Search
   if (!id) throw new Error('Cribl Search did not return a job id.');
   const job = `${SEARCH_JOBS}/${encodeURIComponent(id)}`;
 
-  const deadline = Date.now() + SEARCH_TIMEOUT_MS;
+  const deadline = Date.now() + timeoutMs;
   for (;;) {
     const status = (await apiGet<{ items?: { status?: string; error?: unknown }[] }>(job)).items?.[0];
     if (status?.status === 'completed') break;
     if (status?.status === 'failed' || status?.status === 'canceled') {
       throw new Error(typeof status.error === 'string' ? status.error : `Search ${status.status}.`);
     }
-    if (Date.now() > deadline) throw new Error('Search is still running after 2 minutes — try a shorter time range.');
+    if (Date.now() > deadline) {
+      throw new Error(`Search is still running after ${Math.round(timeoutMs / 60000)} minutes — try a shorter time range.`);
+    }
     await new Promise((r) => setTimeout(r, SEARCH_POLL_MS));
   }
 
   // Results are NDJSON: a header line, then one row per line.
-  const res = await limitedFetch(`${API_URL}${job}/results?limit=50`, {
-    headers: { accept: 'application/x-ndjson' },
-  });
-  if (!res.ok) throw new Error(`GET ${job}/results → ${res.status} ${res.statusText}`);
-  const [header, ...lines] = (await res.text()).split('\n').filter((l) => l.trim());
-  const rows = lines.map((l) => JSON.parse(l) as Record<string, unknown>);
-  const total = (JSON.parse(header ?? '{}') as { totalEventCount?: number }).totalEventCount ?? rows.length;
-  return { rows, total };
+  const rows: Record<string, unknown>[] = [];
+  let total: number | undefined;
+  while (rows.length < maxRows) {
+    const limit = Math.min(maxRows - rows.length, SEARCH_PAGE_ROWS);
+    const res = await limitedFetch(`${API_URL}${job}/results?limit=${limit}&offset=${rows.length}`, {
+      headers: { accept: 'application/x-ndjson' },
+    });
+    if (!res.ok) throw new Error(`GET ${job}/results → ${res.status} ${res.statusText}`);
+    const [header, ...lines] = (await res.text()).split('\n').filter((l) => l.trim());
+    total ??= (JSON.parse(header ?? '{}') as { totalEventCount?: number }).totalEventCount;
+    for (const l of lines) rows.push(JSON.parse(l) as Record<string, unknown>);
+    if (lines.length < limit || (total !== undefined && rows.length >= total)) break;
+  }
+  return { rows, total: total ?? rows.length };
 }
 
 /** Delete a saved search; Cribl removes its notifications with it. */
