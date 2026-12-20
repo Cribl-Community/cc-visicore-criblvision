@@ -86,7 +86,7 @@ export function Coverage() {
   }, []);
 
   useEffect(() => {
-    if (!prefsLoaded || groupsLoading || groupSetup.current) return;
+    if (!prefsLoaded || groupsLoading || groupsError || groupSetup.current) return;
     groupSetup.current = true;
     const available = new Set(groups.map((group) => group.id));
     const restored = settings.groups.filter((group) => available.has(group));
@@ -99,7 +99,7 @@ export function Coverage() {
     };
     setSettings(next);
     savePrefs({ coverage: next });
-  }, [groups, groupsLoading, hasSavedCoveragePrefs, prefsLoaded, settings]);
+  }, [groups, groupsError, groupsLoading, hasSavedCoveragePrefs, prefsLoaded, settings]);
 
   const expected = useMemo<NormalizedExpected | null>(() => {
     if (!parsed) return null;
@@ -134,7 +134,19 @@ export function Coverage() {
     setRunData(null);
     try {
       const { groups, validationQuery, earliest, hostField, chunkCount } = options;
-      const result = await runCoverage(data, groups, validationQuery, earliest, hostField, chunkCount);
+      const result = await runCoverage(
+        data,
+        groups,
+        validationQuery,
+        earliest,
+        hostField,
+        chunkCount,
+        (uploadedChunkCount) => {
+          const next = { ...options, chunkCount: uploadedChunkCount };
+          setSettings(next);
+          savePrefs({ coverage: next });
+        },
+      );
       setRunData(result);
       const counts = result.groupCounts;
       const lastRun = {
@@ -486,6 +498,11 @@ export function Coverage() {
             <div className="mono" style={{ overflowWrap: 'anywhere' }}>
               {summary.unexpectedHosts.map((host) => host.host).join(', ') || 'No unexpected hosts.'}
             </div>
+            {summary.unexpectedHosts.length < summary.unexpectedCount && (
+              <div className="muted" style={{ marginTop: 7, fontSize: 12 }}>
+                Showing the first {formatCount(summary.unexpectedHosts.length)} hosts.
+              </div>
+            )}
           </Card>
         </>
       )}

@@ -1,8 +1,7 @@
 # Product API access declaration for CriblVision.
 # At install time, admins see exactly which platform resources the app will use.
-# All monitoring calls are read-only; the only writes are behind the Alerts page:
-# Notification CRUD (native Cribl notifications) and the scheduled searches the
-# alert catalog creates in Cribl Search.
+# All monitoring calls are read-only. Alerts manages native Cribl notifications
+# and scheduled searches; Coverage writes expected-host Search lookups.
 
 policies:
   # Worker groups / edge fleets inventory

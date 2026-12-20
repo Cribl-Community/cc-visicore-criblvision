@@ -111,7 +111,7 @@ export async function countGroup(group: string): Promise<GroupCounts> {
   const [deployed, connected, sending] = await Promise.all([
     fetchNodeCount(base),
     fetchNodeCount(base + ' && !disconnected'),
-    fetchNodeCount(base + " && !disconnected && lastMetrics['total.out_events']>0"),
+    fetchNodeCount(base + " && !disconnected && lastMetrics && lastMetrics['total.out_events']>0"),
   ]);
   return { deployed, connected, sending };
 }
@@ -123,13 +123,20 @@ export async function runCoverage(
   earliest: string,
   hostField: string,
   storedChunkCount = 0,
+  onUploadComplete?: (chunkCount: number) => void,
 ): Promise<CoverageRun> {
   const chunkCount = expected ? chunk(expected.rows, CHUNK_ROWS).length : storedChunkCount;
   if (chunkCount < 1) throw new Error('Upload a CSV with at least one expected host.');
   const query = IS_DEMO ? '' : buildCoverageQuery(userQuery, hostField, chunkCount);
 
+  const uploadPromise = expected
+    ? uploadExpected(expected.rows).then((uploadedChunks) => {
+        onUploadComplete?.(uploadedChunks);
+        return uploadedChunks;
+      })
+    : Promise.resolve(chunkCount);
   const [uploadedChunks, groupPairs] = await Promise.all([
-    expected ? uploadExpected(expected.rows) : Promise.resolve(chunkCount),
+    uploadPromise,
     Promise.all(
       groupIds.map(async (group) => [group, await countGroup(group)] as const),
     ),
