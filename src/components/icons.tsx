@@ -62,6 +62,15 @@ export const IconNodes = (p: P) => (
   </svg>
 );
 
+export const IconCoverage = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 6.5l1.6 1.6L8.5 5.2" />
+    <path d="M4 12.5l1.6 1.6 2.9-2.9" />
+    <path d="M11 6.5h9M11 12.5h9M11 18.5h9" />
+    <circle cx="6" cy="18.5" r="1.6" />
+  </svg>
+);
+
 export const IconValue = (p: P) => (
   <svg {...base} {...p}>
     <circle cx="12" cy="12" r="9" />
