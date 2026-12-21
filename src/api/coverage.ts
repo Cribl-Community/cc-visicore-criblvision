@@ -124,6 +124,7 @@ export async function runCoverage(
   hostField: string,
   storedChunkCount = 0,
   onUploadComplete?: (chunkCount: number) => void,
+  signal?: AbortSignal,
 ): Promise<CoverageRun> {
   if (expected && expected.rows.length >= MAX_HOST_ROWS) {
     throw new Error('The expected list has ' + MAX_HOST_ROWS.toLocaleString() + ' or more hosts. Split the list so coverage counts stay exact.');
@@ -144,11 +145,12 @@ export async function runCoverage(
       groupIds.map(async (group) => [group, await countGroup(group)] as const),
     ),
   ]);
+  if (signal?.aborted) throw new Error('Coverage run cancelled.');
   if (uploadedChunks !== chunkCount) throw new Error('The expected host list was not fully uploaded.');
 
   const search = IS_DEMO
     ? { rows: demoCoverageRows as CoverageSearchRow[], total: demoCoverageRows.length }
-    : await runSearch(query, earliest.trim() || '-24h', { timeoutMs: 900_000, maxRows: MAX_HOST_ROWS });
+    : await runSearch(query, earliest.trim() || '-24h', { timeoutMs: 900_000, maxRows: MAX_HOST_ROWS, signal });
   // The query caps Search at MAX_HOST_ROWS, so reaching it means hosts may be cut off.
   if (search.rows.length >= MAX_HOST_ROWS) {
     throw new Error('The search returned ' + MAX_HOST_ROWS.toLocaleString() + ' or more hosts. Narrow the search so coverage counts stay exact.');

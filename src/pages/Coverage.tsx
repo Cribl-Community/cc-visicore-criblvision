@@ -52,6 +52,13 @@ export function Coverage() {
   const [missingFilter, setMissingFilter] = useState('');
   const groupSetup = useRef(false);
   const demoRunStarted = useRef(false);
+  const runAbort = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      runAbort.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -129,6 +136,8 @@ export function Coverage() {
   }
 
   const performRun = useCallback(async (data: NormalizedExpected | null, options: CoveragePrefs) => {
+    const controller = new AbortController();
+    runAbort.current = controller;
     setBusy(true);
     setRunError(null);
     setRunData(null);
@@ -146,7 +155,9 @@ export function Coverage() {
           setSettings(next);
           savePrefs({ coverage: next });
         },
+        controller.signal,
       );
+      if (controller.signal.aborted) return;
       setRunData(result);
       const counts = result.groupCounts;
       const lastRun = {
@@ -163,6 +174,7 @@ export function Coverage() {
     } catch (error) {
       setRunError(error instanceof Error ? error.message : String(error));
     } finally {
+      if (runAbort.current === controller) runAbort.current = null;
       setBusy(false);
     }
   }, []);
@@ -381,6 +393,11 @@ export function Coverage() {
           <button className="btn btn-primary" disabled={!canRun} onClick={() => void performRun(currentExpected, settings)}>
             {busy ? 'Running…' : 'Run coverage'}
           </button>
+          {busy && (
+            <button className="btn" onClick={() => runAbort.current?.abort()}>
+              Cancel
+            </button>
+          )}
           {sourceText && <span className="muted">{sourceText}</span>}
           {expected && expected.rows.length === 0 && (
             <span className="muted">Choose a CSV with at least one non-empty host.</span>

@@ -25,8 +25,8 @@ and scheduled-search resources, and the app writes preferences to its app-scoped
   `POST /m/default_search/search/saved/:id/notifications`;
   `PATCH /m/default_search/search/saved/:id/notifications/:notificationId` — list/create/edit/delete scheduled alerts
   and attach/update their notifications
-- `POST /m/default_search/search/jobs`, `GET …/jobs/:id` and `…/results` — Coverage validation and the one-off
-  **Run search** in an alert's drill-in
+- `POST /m/default_search/search/jobs`, `GET …/jobs/:id` and `…/results` — Coverage validation (including
+  `.cancel query <id>` via `POST …/jobs` on cancel) and the one-off **Run search** in an alert's drill-in
 - `GET /m/default_search/system/lookups` — existing expected-host lookup chunks
 - `PUT /m/default_search/system/lookups?filename=…` — upload a CSV lookup file
 - `POST /m/default_search/system/lookups`, `PATCH /m/default_search/system/lookups/:id`,

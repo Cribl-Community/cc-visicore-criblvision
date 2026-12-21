@@ -1161,18 +1161,40 @@ async function searchError(res: Response): Promise<string> {
 export async function runSearch(
   query: string,
   earliest: string,
-  opts: { timeoutMs?: number; maxRows?: number } = {},
+  opts: { timeoutMs?: number; maxRows?: number; signal?: AbortSignal } = {},
 ): Promise<SearchRun> {
-  const { timeoutMs = SEARCH_TIMEOUT_MS, maxRows = 50 } = opts;
+  const { timeoutMs = SEARCH_TIMEOUT_MS, maxRows = 50, signal } = opts;
+  const abortIfCancelled = (jobId?: string) => {
+    if (!signal?.aborted) return;
+    if (jobId) {
+      // Best-effort cancel; ignore errors and do not await so the caller unblocks immediately.
+      void limitedFetch(`${API_URL}${SEARCH_JOBS}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ query: `.cancel query ${jobId}`, earliest: '-1m', latest: 'now' }),
+      }).catch(() => {});
+    }
+    throw new Error('Coverage run cancelled.');
+  };
+
+  abortIfCancelled();
   if (IS_DEMO) {
     await new Promise((r) => setTimeout(r, 400));
+    abortIfCancelled();
     return { rows: [], total: 0 };
   }
-  const created = await limitedFetch(`${API_URL}${SEARCH_JOBS}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ query, earliest, latest: 'now' }),
-  });
+  let created: Response;
+  try {
+    created = await limitedFetch(`${API_URL}${SEARCH_JOBS}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ query, earliest, latest: 'now' }),
+      signal,
+    });
+  } catch (err) {
+    abortIfCancelled();
+    throw err;
+  }
   if (!created.ok) throw new Error(await searchError(created));
   const id = ((await created.json()) as { items?: { id: string }[] }).items?.[0]?.id;
   if (!id) throw new Error('Cribl Search did not return a job id.');
@@ -1180,6 +1202,7 @@ export async function runSearch(
 
   const deadline = Date.now() + timeoutMs;
   for (;;) {
+    abortIfCancelled(id);
     const status = (await apiGet<{ items?: { status?: string; error?: unknown }[] }>(job)).items?.[0];
     if (status?.status === 'completed') break;
     if (status?.status === 'failed' || status?.status === 'canceled') {
@@ -1188,17 +1211,35 @@ export async function runSearch(
     if (Date.now() > deadline) {
       throw new Error(`Search is still running after ${Math.round(timeoutMs / 60000)} minutes — try a shorter time range.`);
     }
-    await new Promise((r) => setTimeout(r, SEARCH_POLL_MS));
+    await new Promise<void>((resolve) => {
+      const onAbort = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve();
+      }, SEARCH_POLL_MS);
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
   }
 
   // Results are NDJSON: a header line, then one row per line.
   const rows: Record<string, unknown>[] = [];
   let total: number | undefined;
   while (rows.length < maxRows) {
+    abortIfCancelled(id);
     const limit = Math.min(maxRows - rows.length, SEARCH_PAGE_ROWS);
-    const res = await limitedFetch(`${API_URL}${job}/results?limit=${limit}&offset=${rows.length}`, {
-      headers: { accept: 'application/x-ndjson' },
-    });
+    let res: Response;
+    try {
+      res = await limitedFetch(`${API_URL}${job}/results?limit=${limit}&offset=${rows.length}`, {
+        headers: { accept: 'application/x-ndjson' },
+        signal,
+      });
+    } catch (err) {
+      abortIfCancelled(id);
+      throw err;
+    }
     if (!res.ok) throw new Error(`GET ${job}/results → ${res.status} ${res.statusText}`);
     const [header, ...lines] = (await res.text()).split('\n').filter((l) => l.trim());
     total ??= (JSON.parse(header ?? '{}') as { totalEventCount?: number }).totalEventCount;
