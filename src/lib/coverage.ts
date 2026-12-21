@@ -39,14 +39,11 @@ export interface CoverageSearchRow {
   category?: unknown;
 }
 
-export interface CategoryCoverage {
-  category: string;
-  expected: number;
-  found: number;
-}
+export type BreakdownSplit = 'group' | 'category' | 'group_category';
 
-export interface GroupCoverage {
-  group: string;
+export interface BreakdownRow {
+  group?: string;
+  category?: string;
   expected: number;
   found: number;
   missing: number;
@@ -56,6 +53,7 @@ export interface CoverageSummary {
   expected: number;
   found: number;
   expectedRows: ExpectedHost[];
+  foundHosts: Set<string>;
   hasGroup: boolean;
   hasCategory: boolean;
   missingHosts: ExpectedHost[];
@@ -65,8 +63,6 @@ export interface CoverageSummary {
   distinctHosts: number;
   multiSpellingCount: number;
   multiSpellings: string[];
-  byCategory: CategoryCoverage[];
-  byGroup: GroupCoverage[];
 }
 
 function csvRecords(text: string): string[][] {
@@ -311,26 +307,6 @@ export function summarize(searchRows: CoverageSearchRow[], expected: NormalizedE
   const unexpectedHosts = Array.from(found.entries())
     .filter(([host]) => !expectedHosts.has(host))
     .map(([host, value]) => ({ host, rows: value.rows }));
-  const categoryCounts = new Map<string, CategoryCoverage>();
-  const groupCounts = new Map<string, GroupCoverage>();
-
-  for (const row of expected.rows) {
-    const category = row.category || '(blank)';
-    const current = categoryCounts.get(category) ?? { category, expected: 0, found: 0 };
-    current.expected++;
-    if (found.has(row.host)) current.found++;
-    categoryCounts.set(category, current);
-
-    if (expected.hasGroup) {
-      const group = row.group || '(blank)';
-      const groupCurrent = groupCounts.get(group) ?? { group, expected: 0, found: 0, missing: 0 };
-      groupCurrent.expected++;
-      if (found.has(row.host)) groupCurrent.found++;
-      else groupCurrent.missing++;
-      groupCounts.set(group, groupCurrent);
-    }
-  }
-
   const multiSpellings = Array.from(found.entries())
     .filter(([, value]) => value.spellings > 1)
     .map(([host]) => host);
@@ -339,6 +315,7 @@ export function summarize(searchRows: CoverageSearchRow[], expected: NormalizedE
     expected: expected.rows.length,
     found: expected.rows.length - missingHosts.length,
     expectedRows: expected.rows,
+    foundHosts: new Set(found.keys()),
     hasGroup: expected.hasGroup,
     hasCategory: expected.hasCategory,
     missingHosts,
@@ -348,9 +325,42 @@ export function summarize(searchRows: CoverageSearchRow[], expected: NormalizedE
     distinctHosts: found.size,
     multiSpellingCount: multiSpellings.length,
     multiSpellings: multiSpellings.slice(0, 500),
-    byCategory: Array.from(categoryCounts.values()).sort((a, b) => a.category.localeCompare(b.category)),
-    byGroup: Array.from(groupCounts.values()).sort(
-      (a, b) => b.missing - a.missing || a.group.localeCompare(b.group),
-    ),
   };
+}
+
+export function breakdown(
+  rows: ExpectedHost[],
+  foundHosts: Set<string>,
+  split: BreakdownSplit,
+): BreakdownRow[] {
+  const counts = new Map<string, BreakdownRow>();
+  const useGroup = split === 'group' || split === 'group_category';
+  const useCategory = split === 'category' || split === 'group_category';
+
+  for (const row of rows) {
+    const group = useGroup ? row.group || '(blank)' : '';
+    const category = useCategory ? row.category || '(blank)' : '';
+    const key = group + '\0' + category;
+    let entry = counts.get(key);
+    if (!entry) {
+      entry = {
+        ...(useGroup ? { group } : {}),
+        ...(useCategory ? { category } : {}),
+        expected: 0,
+        found: 0,
+        missing: 0,
+      };
+      counts.set(key, entry);
+    }
+    entry.expected++;
+    if (foundHosts.has(row.host)) entry.found++;
+    else entry.missing++;
+  }
+
+  return Array.from(counts.values()).sort(
+    (a, b) =>
+      b.missing - a.missing ||
+      (a.group ?? '').localeCompare(b.group ?? '') ||
+      (a.category ?? '').localeCompare(b.category ?? ''),
+  );
 }

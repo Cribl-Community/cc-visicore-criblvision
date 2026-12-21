@@ -77,8 +77,9 @@ needed. Alerts are opt-in: nothing is created in your workspace until you enable
   failed tasks, and task errors.
 - **Worker Nodes:** Compare worker and Edge fleet health, CPU and memory trends,
   disk, worker processes, and version drift. Its **Coverage** tab checks an uploaded
-  expected-host list against the hosts that report, with deployed, connected, sending and missing
-  counts per group, worst first, and missing hosts listed by group.
+  expected-host list against the hosts that report, with a breakdown by group, category,
+  or both (missing hosts worst first, with Leader deployed, connected and sending counts
+  per group) and a missing-host list you can filter and download as CSV.
 - **Alerts:** Enable ready-made alerts, view scheduled alerts, manage native Cribl
   notifications, and add notification targets.
 - **Notifications:** Filter, search, and open recent system messages and fired

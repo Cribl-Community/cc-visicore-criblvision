@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  breakdown,
   buildCoverageQuery,
   chunk,
   hostKey,
@@ -92,10 +93,12 @@ test('summary rebuilds the expected list from stored lookup rows', () => {
   assert.equal(result.found, 1);
   assert.equal(result.missingHosts[0].host, 'B');
   assert.equal(result.unexpectedCount, 1);
-  assert.deepEqual(result.byCategory, [{ category: 'X', expected: 2, found: 1 }]);
+  assert.deepEqual(breakdown(result.expectedRows, result.foundHosts, 'category'), [
+    { category: 'X', expected: 2, found: 1, missing: 1 },
+  ]);
 });
 
-test('summary counts expected, found, and missing hosts per group, sorted worst first', () => {
+test('breakdown counts expected, found, and missing hosts per group, sorted worst first', () => {
   const expected = normalizeExpected(
     parseCsv('host,group\nH1,GROUP-A\nH2,GROUP-A\nH3,GROUP-B\nH4,GROUP-B\nH5,GROUP-B'),
     ['GROUP-A', 'GROUP-B'],
@@ -107,8 +110,30 @@ test('summary counts expected, found, and missing hosts per group, sorted worst 
     ],
     expected,
   );
-  assert.deepEqual(result.byGroup, [
+  assert.deepEqual(breakdown(result.expectedRows, result.foundHosts, 'group'), [
     { group: 'GROUP-B', expected: 3, found: 1, missing: 2 },
     { group: 'GROUP-A', expected: 2, found: 1, missing: 1 },
+  ]);
+});
+
+test('breakdown splits by group and category, sorted worst first', () => {
+  const expected = normalizeExpected(
+    parseCsv(
+      'host,group,category\nH1,GROUP-A,WEB\nH2,GROUP-A,API\nH3,GROUP-B,WEB\nH4,GROUP-B,WEB\nH5,GROUP-B,API',
+    ),
+    ['GROUP-A', 'GROUP-B'],
+  );
+  const result = summarize(
+    [
+      { host: 'H1', f: 1, rows: 1, spellings: 1 },
+      { host: 'H3', f: 1, rows: 1, spellings: 1 },
+    ],
+    expected,
+  );
+  assert.deepEqual(breakdown(result.expectedRows, result.foundHosts, 'group_category'), [
+    { group: 'GROUP-A', category: 'API', expected: 1, found: 0, missing: 1 },
+    { group: 'GROUP-B', category: 'API', expected: 1, found: 0, missing: 1 },
+    { group: 'GROUP-B', category: 'WEB', expected: 2, found: 1, missing: 1 },
+    { group: 'GROUP-A', category: 'WEB', expected: 1, found: 1, missing: 0 },
   ]);
 });

@@ -6,8 +6,12 @@ import { IS_DEMO } from '../api/client';
 import { demoCoverageCsvText } from '../api/demo/coverage';
 import { Card, StatTile } from '../components/ui';
 import {
+  breakdown,
   normalizeExpected,
   parseCsv,
+  toLookupCsv,
+  type BreakdownSplit,
+  type ExpectedHost,
   type NormalizedExpected,
   type ParsedCoverageCsv,
 } from '../lib/coverage';
@@ -33,6 +37,18 @@ function groupLabel(group: Group): string {
   return group.id + (group.isFleet ? ' (fleet)' : group.type === 'edge' ? ' (edge)' : '');
 }
 
+function downloadMissingCsv(rows: ExpectedHost[]) {
+  const blob = new Blob([toLookupCsv(rows)], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'coverage-missing-hosts.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export function Coverage() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupsLoading, setGroupsLoading] = useState(true);
@@ -50,6 +66,7 @@ export function Coverage() {
   const [busy, setBusy] = useState(false);
   const [groupFilter, setGroupFilter] = useState('');
   const [missingFilter, setMissingFilter] = useState('');
+  const [splitBy, setSplitBy] = useState<BreakdownSplit>('group');
   const groupSetup = useRef(false);
   const demoRunStarted = useRef(false);
   const runAbort = useRef<AbortController | null>(null);
@@ -208,10 +225,25 @@ export function Coverage() {
     : settings.chunkCount > 0
       ? 'Using the stored list (' + formatCount(settings.chunkCount) + ' lookup chunks)'
       : '';
-  const groupOrder = new Map(summary?.byGroup.map((entry, index) => [entry.group, index]));
-  const matchingMissing = (summary?.missingHosts ?? []).filter((host) =>
-    host.host.toLowerCase().includes(missingFilter.trim().toLowerCase()),
-  );
+  const splitOptions: { id: BreakdownSplit; label: string }[] = [];
+  if (hasGroup) splitOptions.push({ id: 'group', label: 'Group' });
+  if (hasCategory) splitOptions.push({ id: 'category', label: 'Category' });
+  if (hasGroup && hasCategory) splitOptions.push({ id: 'group_category', label: 'Group + category' });
+  const activeSplit = splitOptions.some((option) => option.id === splitBy)
+    ? splitBy
+    : (splitOptions[0]?.id ?? null);
+
+  const groupBreakdown = summary && hasGroup ? breakdown(expectedRows, summary.foundHosts, 'group') : [];
+  const groupOrder = new Map(groupBreakdown.map((entry, index) => [entry.group ?? '', index]));
+  const missingNeedle = missingFilter.trim().toLowerCase();
+  const matchingMissing = (summary?.missingHosts ?? []).filter((row) => {
+    if (!missingNeedle) return true;
+    return (
+      row.host.toLowerCase().includes(missingNeedle) ||
+      (row.group ?? '').toLowerCase().includes(missingNeedle) ||
+      (row.category ?? '').toLowerCase().includes(missingNeedle)
+    );
+  });
   if (hasGroup) {
     matchingMissing.sort(
       (a, b) =>
@@ -220,10 +252,82 @@ export function Coverage() {
     );
   }
   const filteredMissing = matchingMissing.slice(0, 500);
-  const groupExpected = (groupId: string) =>
-    expectedRows.filter((row) => row.group?.toLowerCase() === groupId.toLowerCase()).length;
-  const groupMissing = (groupId: string) =>
-    summary?.byGroup.find((entry) => entry.group.toLowerCase() === groupId.toLowerCase())?.missing ?? 0;
+
+  const selectedLeaderGroups = groups.filter((group) => settings.groups.includes(group.id));
+  const leaderByKey = new Map(
+    selectedLeaderGroups.map((group) => [
+      group.id.toLowerCase(),
+      {
+        group,
+        counts: runData?.groupCounts[group.id] ?? { deployed: 0, connected: 0, sending: 0 },
+      },
+    ]),
+  );
+  const groupSplitRows = (() => {
+    if (!summary || activeSplit !== 'group') return [];
+    const seen = new Set<string>();
+    const rows = groupBreakdown.map((entry) => {
+      const name = entry.group ?? '(blank)';
+      const matched = leaderByKey.get(name.toLowerCase());
+      if (matched) seen.add(matched.group.id.toLowerCase());
+      return {
+        key: 'csv:' + name,
+        label: matched ? groupLabel(matched.group) : name,
+        expected: entry.expected,
+        found: entry.found,
+        missing: entry.missing,
+        leader: matched
+          ? {
+              ...matched.counts,
+              notSending: Math.max(0, matched.counts.connected - matched.counts.sending),
+            }
+          : null,
+      };
+    });
+    for (const [key, matched] of leaderByKey) {
+      if (seen.has(key)) continue;
+      const notSending = Math.max(0, matched.counts.connected - matched.counts.sending);
+      rows.push({
+        key: 'leader:' + matched.group.id,
+        label: groupLabel(matched.group),
+        expected: 0,
+        found: 0,
+        missing: 0,
+        leader: { ...matched.counts, notSending },
+      });
+    }
+    return rows
+      .filter(
+        (row) =>
+          row.expected > 0 ||
+          row.found > 0 ||
+          row.missing > 0 ||
+          (row.leader !== null &&
+            (row.leader.deployed > 0 ||
+              row.leader.connected > 0 ||
+              row.leader.sending > 0 ||
+              row.leader.notSending > 0)),
+      )
+      .sort((a, b) => {
+        const aIsCsv = a.expected > 0 ? 0 : 1;
+        const bIsCsv = b.expected > 0 ? 0 : 1;
+        if (aIsCsv !== bIsCsv) return aIsCsv - bIsCsv;
+        if (a.expected > 0) return b.missing - a.missing || a.label.localeCompare(b.label);
+        return (b.leader?.notSending ?? 0) - (a.leader?.notSending ?? 0) || a.label.localeCompare(b.label);
+      });
+  })();
+  const leaderOnlyRows = selectedLeaderGroups
+    .map((group) => {
+      const counts = runData?.groupCounts[group.id] ?? { deployed: 0, connected: 0, sending: 0 };
+      const notSending = Math.max(0, counts.connected - counts.sending);
+      return { group, label: groupLabel(group), counts, notSending };
+    })
+    .filter((row) => row.counts.deployed > 0 || row.counts.connected > 0 || row.counts.sending > 0 || row.notSending > 0)
+    .sort((a, b) => b.notSending - a.notSending || a.label.localeCompare(b.label));
+  const categoryBreakdownRows =
+    summary && (activeSplit === 'category' || activeSplit === 'group_category')
+      ? breakdown(expectedRows, summary.foundHosts, activeSplit)
+      : [];
   const groupTotals = Object.values(runData?.groupCounts ?? {}).reduce(
     (total, value) => ({
       deployed: total.deployed + value.deployed,
@@ -428,133 +532,170 @@ export function Coverage() {
 
           <Card title="Search results" note={formatCount(summary.searchRows) + ' rows → ' + formatCount(summary.distinctHosts) + ' distinct hosts'}>
             <div className="muted" style={{ fontSize: 12.5 }}>
-              {formatCount(summary.multiSpellingCount)} hosts have multiple raw spellings
               {summary.multiSpellingCount > 0 && (
-                <div className="mono" style={{ marginTop: 5, overflowWrap: 'anywhere' }}>
-                  {summary.multiSpellings.join(', ')}
+                <div>
+                  {formatCount(summary.multiSpellingCount)} hosts have multiple raw spellings
+                  <div className="mono" style={{ marginTop: 5, overflowWrap: 'anywhere' }}>
+                    {summary.multiSpellings.join(', ')}
+                  </div>
                 </div>
               )}
               {runData.search.total > runData.search.rows.length && (
-                <div style={{ marginTop: 6 }}>
+                <div style={{ marginTop: summary.multiSpellingCount > 0 ? 6 : 0 }}>
                   Showing {formatCount(runData.search.rows.length)} of {formatCount(runData.search.total)} Search rows.
                 </div>
               )}
-              <div style={{ marginTop: 6 }}>Expected list stored in {formatCount(runData.chunkCount)} lookup chunk(s).</div>
+              <div style={{ marginTop: summary.multiSpellingCount > 0 || runData.search.total > runData.search.rows.length ? 6 : 0 }}>
+                Expected list stored in {formatCount(runData.chunkCount)} lookup chunk(s).
+              </div>
             </div>
           </Card>
 
-          <Card title="By group">
+          <Card title="Breakdown">
+            {splitOptions.length > 0 && (
+              <div style={{ marginBottom: 14 }}>
+                <span className="control-label">Split by</span>
+                <div className="pill-tabs">
+                  {splitOptions.map((option) => (
+                    <button
+                      key={option.id}
+                      className={`pill-tab ${activeSplit === option.id ? 'active' : ''}`}
+                      onClick={() => setSplitBy(option.id)}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Group</th>
-                    {hasGroup && <th>Expected</th>}
-                    {hasGroup && <th>Missing</th>}
-                    <th>Deployed</th>
-                    <th>Connected</th>
-                    <th>Sending</th>
-                    <th>Not sending</th>
-                    <th>% of expected</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {groups
-                    .filter((group) => settings.groups.includes(group.id))
-                    .map((group) => {
-                      const counts = runData.groupCounts[group.id] ?? { deployed: 0, connected: 0, sending: 0 };
-                      const notSending = Math.max(0, counts.connected - counts.sending);
-                      return {
-                        group,
-                        counts,
-                        notSending,
-                        expectedCount: groupExpected(group.id),
-                        missingCount: groupMissing(group.id),
-                      };
-                    })
-                    .sort((a, b) =>
-                      hasGroup
-                        ? b.missingCount - a.missingCount || groupLabel(a.group).localeCompare(groupLabel(b.group))
-                        : b.notSending - a.notSending || groupLabel(a.group).localeCompare(groupLabel(b.group)),
-                    )
-                    .map(({ group, counts, notSending, expectedCount, missingCount }) => (
-                      <tr key={group.id}>
-                        <td>{groupLabel(group)}</td>
-                        {hasGroup && <td>{formatCount(expectedCount)}</td>}
-                        {hasGroup && <td>{formatCount(missingCount)}</td>}
-                        <td>{formatCount(counts.deployed)}</td>
-                        <td>{formatCount(counts.connected)}</td>
-                        <td>{formatCount(counts.sending)}</td>
-                        <td>{formatCount(notSending)}</td>
-                        <td>{hasGroup ? percent(counts.sending, expectedCount) : '—'}</td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-
-          {hasCategory && (
-            <Card title="By category">
-              <div className="table-wrap">
-                <table>
+              {activeSplit === 'group' ? (
+                <table className="data">
                   <thead>
-                    <tr><th>Category</th><th>Expected</th><th>Found</th><th>% found</th></tr>
+                    <tr>
+                      <th className="no-sort">Group</th>
+                      <th className="no-sort num">Expected</th>
+                      <th className="no-sort num">Found</th>
+                      <th className="no-sort num">Missing</th>
+                      <th className="no-sort num">% found</th>
+                      <th className="no-sort num">Deployed</th>
+                      <th className="no-sort num">Connected</th>
+                      <th className="no-sort num">Sending</th>
+                      <th className="no-sort num">Not sending</th>
+                    </tr>
                   </thead>
                   <tbody>
-                    {summary.byCategory.map((category) => (
-                      <tr key={category.category}>
-                        <td>{category.category}</td>
-                        <td>{formatCount(category.expected)}</td>
-                        <td>{formatCount(category.found)}</td>
-                        <td>{percent(category.found, category.expected)}</td>
+                    {groupSplitRows.map((row) => (
+                      <tr key={row.key}>
+                        <td>{row.label}</td>
+                        <td className="num">{formatCount(row.expected)}</td>
+                        <td className="num">{formatCount(row.found)}</td>
+                        <td className="num">{formatCount(row.missing)}</td>
+                        <td className="num">{percent(row.found, row.expected)}</td>
+                        <td className="num">{row.leader ? formatCount(row.leader.deployed) : '—'}</td>
+                        <td className="num">{row.leader ? formatCount(row.leader.connected) : '—'}</td>
+                        <td className="num">{row.leader ? formatCount(row.leader.sending) : '—'}</td>
+                        <td className="num">{row.leader ? formatCount(row.leader.notSending) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : activeSplit === 'category' || activeSplit === 'group_category' ? (
+                <table className="data">
+                  <thead>
+                    <tr>
+                      {activeSplit === 'group_category' && <th className="no-sort">Group</th>}
+                      <th className="no-sort">Category</th>
+                      <th className="no-sort num">Expected</th>
+                      <th className="no-sort num">Found</th>
+                      <th className="no-sort num">Missing</th>
+                      <th className="no-sort num">% found</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {categoryBreakdownRows.map((row) => (
+                      <tr key={(row.group ?? '') + '\0' + (row.category ?? '')}>
+                        {activeSplit === 'group_category' && <td>{row.group}</td>}
+                        <td>{row.category}</td>
+                        <td className="num">{formatCount(row.expected)}</td>
+                        <td className="num">{formatCount(row.found)}</td>
+                        <td className="num">{formatCount(row.missing)}</td>
+                        <td className="num">{percent(row.found, row.expected)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th className="no-sort">Group</th>
+                      <th className="no-sort num">Deployed</th>
+                      <th className="no-sort num">Connected</th>
+                      <th className="no-sort num">Sending</th>
+                      <th className="no-sort num">Not sending</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {leaderOnlyRows.map(({ group, label, counts, notSending }) => (
+                      <tr key={group.id}>
+                        <td>{label}</td>
+                        <td className="num">{formatCount(counts.deployed)}</td>
+                        <td className="num">{formatCount(counts.connected)}</td>
+                        <td className="num">{formatCount(counts.sending)}</td>
+                        <td className="num">{formatCount(notSending)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </Card>
+
+          <Card title="Missing hosts" note={formatCount(summary.missingHosts.length) + ' missing'}>
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+              <label style={{ flex: '1 1 260px', maxWidth: 420 }}>
+                <span className="control-label">Filter missing hosts</span>
+                <input
+                  className="select mono"
+                  value={missingFilter}
+                  onChange={(event) => setMissingFilter(event.target.value)}
+                  placeholder={hasGroup || hasCategory ? 'Filter host, group, or category' : 'Filter host keys'}
+                />
+              </label>
+              <button
+                className="btn btn-sm"
+                disabled={matchingMissing.length === 0}
+                onClick={() => downloadMissingCsv(matchingMissing)}
+              >
+                Download CSV
+              </button>
+            </div>
+            {filteredMissing.length === 0 ? (
+              <div className="muted" style={{ marginTop: 12 }}>No matching hosts.</div>
+            ) : (
+              <div className="table-wrap" style={{ marginTop: 12 }}>
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th className="no-sort">Host</th>
+                      {hasGroup && <th className="no-sort">Group</th>}
+                      {hasCategory && <th className="no-sort">Category</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredMissing.map((row) => (
+                      <tr key={row.host}>
+                        <td className="mono">{row.host}</td>
+                        {hasGroup && <td>{row.group || '(blank)'}</td>}
+                        {hasCategory && <td>{row.category || '(blank)'}</td>}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </Card>
-          )}
-
-          <Card title="Missing hosts" note={formatCount(summary.missingHosts.length) + ' missing'}>
-            <label style={{ maxWidth: 420 }}>
-              <span className="control-label">Filter missing hosts</span>
-              <input
-                className="select mono"
-                value={missingFilter}
-                onChange={(event) => setMissingFilter(event.target.value)}
-                placeholder="Filter host keys"
-              />
-            </label>
-            {hasGroup ? (
-              filteredMissing.length === 0 ? (
-                <div className="mono" style={{ marginTop: 10 }}>No matching hosts.</div>
-              ) : (
-                <div style={{ marginTop: 10, display: 'grid', gap: 10 }}>
-                  {summary.byGroup.map((entry) => {
-                    const hosts = filteredMissing
-                      .filter((host) => (host.group || '(blank)') === entry.group)
-                      .map((host) => host.host);
-                    if (hosts.length === 0) return null;
-                    return (
-                      <div key={entry.group}>
-                        <div style={{ fontSize: 12.5, fontWeight: 600 }}>
-                          {entry.group} ({formatCount(entry.missing)})
-                        </div>
-                        <div className="mono" style={{ marginTop: 4, overflowWrap: 'anywhere' }}>
-                          {hosts.join(', ')}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )
-            ) : (
-              <div className="mono" style={{ marginTop: 10, overflowWrap: 'anywhere' }}>
-                {filteredMissing.map((host) => host.host).join(', ') || 'No matching hosts.'}
-              </div>
             )}
-            {filteredMissing.length < summary.missingHosts.length && (
+            {filteredMissing.length < matchingMissing.length && (
               <div className="muted" style={{ marginTop: 7, fontSize: 12 }}>
                 Showing {formatCount(filteredMissing.length)} matching hosts, up to the first 500.
               </div>
