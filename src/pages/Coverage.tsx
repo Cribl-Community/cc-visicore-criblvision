@@ -137,6 +137,9 @@ export function Coverage() {
     return normalizeExpected(parsed, groups.map((group) => group.id));
   }, [groups, parsed]);
 
+  // An edit saves all the settings together, so it has to wait for the saved ones and the groups.
+  const settingsLocked = busy || !prefsLoaded || groupsLoading;
+
   function changeSettings(patch: Partial<CoveragePrefs>) {
     const next = { ...settings, ...patch };
     setSettings(next);
@@ -353,7 +356,7 @@ export function Coverage() {
             <input
               className="select mono"
               value={settings.hostField}
-              disabled={busy}
+              disabled={settingsLocked}
               placeholder="host"
               onChange={(event) => changeSettings({ hostField: event.target.value })}
             />
@@ -364,7 +367,7 @@ export function Coverage() {
           <textarea
             className="select logic-query"
             value={settings.validationQuery}
-            disabled={busy}
+            disabled={settingsLocked}
             rows={5}
             spellCheck={false}
             placeholder={'dataset="your_dataset" | where ...'}
@@ -391,7 +394,7 @@ export function Coverage() {
         <div style={{ display: 'flex', gap: 8, margin: '12px 0' }}>
           <button
             className="btn btn-sm"
-            disabled={busy || visibleGroups.length === 0}
+            disabled={settingsLocked || visibleGroups.length === 0}
             onClick={() =>
               changeSettings({
                 groups: Array.from(new Set([...settings.groups, ...visibleGroups.map((group) => group.id)])),
@@ -400,7 +403,7 @@ export function Coverage() {
           >
             Select all shown
           </button>
-          <button className="btn btn-sm" disabled={busy} onClick={() => changeSettings({ groups: [] })}>
+          <button className="btn btn-sm" disabled={settingsLocked} onClick={() => changeSettings({ groups: [] })}>
             Clear
           </button>
           {groupsLoading && <span className="muted">Loading groups…</span>}
@@ -411,7 +414,7 @@ export function Coverage() {
             <label key={group.id} className="muted" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <input
                 type="checkbox"
-                disabled={busy}
+                disabled={settingsLocked}
                 checked={settings.groups.includes(group.id)}
                 onChange={(event) =>
                   changeSettings({
