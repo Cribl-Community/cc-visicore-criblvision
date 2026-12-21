@@ -180,7 +180,8 @@ export function savePrefs(patch: Partial<Prefs>): void {
     } else {
       void fetch(KV_URL, {
         method: 'PUT',
-        headers: { 'content-type': 'application/json' },
+        // Cribl stores an application/json body as the text "[object Object]"; text/plain is kept as sent.
+        headers: { 'content-type': 'text/plain' },
         body: data,
       })
         .then((res) => {
