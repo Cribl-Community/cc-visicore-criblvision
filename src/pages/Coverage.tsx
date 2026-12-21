@@ -16,11 +16,11 @@ import {
   type ParsedCoverageCsv,
 } from '../lib/coverage';
 import { loadPrefs, savePrefs, type CoveragePrefs } from '../lib/prefs';
+import { useApp } from '../state/AppContext';
 
 const DEFAULT_SETTINGS: CoveragePrefs = {
   groups: [],
   validationQuery: IS_DEMO ? 'dataset="demo_events"' : 'dataset="default_logs" | summarize by host',
-  earliest: '-24h',
   hostField: 'host',
   chunkCount: 0,
 };
@@ -50,6 +50,7 @@ function downloadMissingCsv(rows: ExpectedHost[]) {
 }
 
 export function Coverage() {
+  const { range } = useApp();
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupsLoading, setGroupsLoading] = useState(true);
   const [groupsError, setGroupsError] = useState<string | null>(null);
@@ -118,7 +119,6 @@ export function Coverage() {
       ...settings,
       groups: hasSavedCoveragePrefs ? restored : groups.map((group) => group.id),
       validationQuery: settings.validationQuery || (IS_DEMO ? 'dataset="demo_events"' : 'dataset="default_logs" | summarize by host'),
-      earliest: settings.earliest || '-24h',
       hostField: settings.hostField || 'host',
     };
     setSettings(next);
@@ -159,12 +159,12 @@ export function Coverage() {
     setRunError(null);
     setRunData(null);
     try {
-      const { groups, validationQuery, earliest, hostField, chunkCount } = options;
+      const { groups, validationQuery, hostField, chunkCount } = options;
       const result = await runCoverage(
         data,
         groups,
         validationQuery,
-        earliest,
+        '-' + range.id,
         hostField,
         chunkCount,
         (uploadedChunkCount) => {
@@ -194,7 +194,7 @@ export function Coverage() {
       if (runAbort.current === controller) runAbort.current = null;
       setBusy(false);
     }
-  }, []);
+  }, [range.id]);
 
   useEffect(() => {
     if (
@@ -396,16 +396,6 @@ export function Coverage() {
 
       <Card title="Coverage settings">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 18 }}>
-          <label>
-            <span className="control-label">Time range</span>
-            <input
-              className="select mono"
-              value={settings.earliest}
-              disabled={busy}
-              placeholder="-24h"
-              onChange={(event) => changeSettings({ earliest: event.target.value })}
-            />
-          </label>
           <label>
             <span className="control-label">Host field</span>
             <input

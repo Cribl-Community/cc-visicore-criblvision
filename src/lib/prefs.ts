@@ -19,7 +19,6 @@ export interface CoverageLastRun {
 export interface CoveragePrefs {
   groups: string[];
   validationQuery: string;
-  earliest: string;
   hostField: string;
   chunkCount: number;
   lastRun?: CoverageLastRun;
@@ -65,7 +64,6 @@ function sanitize(v: unknown): Prefs {
     const coverage: CoveragePrefs = {
       groups: Array.isArray(c.groups) ? c.groups.filter((group): group is string => typeof group === 'string') : [],
       validationQuery: typeof c.validationQuery === 'string' ? c.validationQuery : '',
-      earliest: typeof c.earliest === 'string' ? c.earliest : '-24h',
       hostField: typeof c.hostField === 'string' ? c.hostField : 'host',
       chunkCount: typeof c.chunkCount === 'number' ? c.chunkCount : 0,
     };
