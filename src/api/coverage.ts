@@ -28,7 +28,7 @@ const MAX_HOST_ROWS = 200_000;
 export interface GroupCounts {
   deployed: number;
   connected: number;
-  sending: number;
+  active: number;
 }
 
 export interface CoverageRun {
@@ -105,16 +105,16 @@ export async function uploadExpected(rows: ExpectedHost[]): Promise<number> {
 }
 
 export async function countGroup(group: string): Promise<GroupCounts> {
-  if (IS_DEMO) return demoCoverageCounts[group] ?? { deployed: 0, connected: 0, sending: 0 };
+  if (IS_DEMO) return demoCoverageCounts[group] ?? { deployed: 0, connected: 0, active: 0 };
 
   const literal = JSON.stringify(group);
   const base = 'group===' + literal;
-  const [deployed, connected, sending] = await Promise.all([
+  const [deployed, connected, active] = await Promise.all([
     fetchNodeCount(base),
     fetchNodeCount(base + ' && !disconnected'),
     fetchNodeCount(base + " && !disconnected && lastMetrics && lastMetrics['total.out_events']>0"),
   ]);
-  return { deployed, connected, sending };
+  return { deployed, connected, active };
 }
 
 export async function runCoverage(

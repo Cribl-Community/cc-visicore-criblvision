@@ -9,11 +9,12 @@ import { limitedFetch } from '../api/limiter';
 
 export interface CoverageLastRun {
   at: number;
+  rangeId: string;
   expected: number;
   found: number;
   deployed: number;
   connected: number;
-  sending: number;
+  active: number;
 }
 
 export interface CoverageStoredList {
@@ -79,19 +80,21 @@ function sanitize(v: unknown): Prefs {
       const run = c.lastRun as Record<string, unknown>;
       if (
         typeof run.at === 'number' &&
+        typeof run.rangeId === 'string' &&
         typeof run.expected === 'number' &&
         typeof run.found === 'number' &&
         typeof run.deployed === 'number' &&
         typeof run.connected === 'number' &&
-        typeof run.sending === 'number'
+        typeof run.active === 'number'
       ) {
         coverage.lastRun = {
           at: run.at,
+          rangeId: run.rangeId,
           expected: run.expected,
           found: run.found,
           deployed: run.deployed,
           connected: run.connected,
-          sending: run.sending,
+          active: run.active,
         };
       }
     }

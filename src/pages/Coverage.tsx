@@ -16,7 +16,7 @@ import {
   type ParsedCoverageCsv,
 } from '../lib/coverage';
 import { refreshPrefs, savePrefs, type CoveragePrefs, type CoverageStoredList } from '../lib/prefs';
-import { useApp } from '../state/AppContext';
+import { TIME_RANGES, useApp } from '../state/AppContext';
 
 const MISSING_PAGE_SIZE = 25;
 
@@ -36,6 +36,10 @@ function percent(value: number, total: number): string {
 
 function groupLabel(group: Group): string {
   return group.id + (group.isFleet ? ' (fleet)' : group.type === 'edge' ? ' (edge)' : '');
+}
+
+function rangeText(rangeId: string): string {
+  return (TIME_RANGES.find((r) => r.id === rangeId)?.label ?? rangeId).toLowerCase();
 }
 
 function downloadMissingCsv(rows: ExpectedHost[], headers?: string[], fileName = '') {
@@ -70,7 +74,7 @@ export function Coverage() {
   const [groupFilter, setGroupFilter] = useState('');
   const [missingFilter, setMissingFilter] = useState('');
   const [missingPage, setMissingPage] = useState(0);
-  const [splitBy, setSplitBy] = useState<BreakdownSplit>('group');
+  const [splitBy, setSplitBy] = useState<BreakdownSplit | null>(null);
   const groupSetup = useRef(false);
   const demoRunStarted = useRef(false);
   const runAbort = useRef<AbortController | null>(null);
@@ -188,11 +192,12 @@ export function Coverage() {
       const counts = result.groupCounts;
       const lastRun = {
         at: Date.now(),
+        rangeId: range.id,
         expected: result.summary.expected,
         found: result.summary.found,
         deployed: Object.values(counts).reduce((sum, value) => sum + value.deployed, 0),
         connected: Object.values(counts).reduce((sum, value) => sum + value.connected, 0),
-        sending: Object.values(counts).reduce((sum, value) => sum + value.sending, 0),
+        active: Object.values(counts).reduce((sum, value) => sum + value.active, 0),
       };
       const next = {
         ...options,
@@ -232,13 +237,11 @@ export function Coverage() {
   const expectedRows = summary?.expectedRows ?? currentExpected?.rows ?? [];
   const hasGroup = summary?.hasGroup ?? currentExpected?.hasGroup ?? false;
   const hasCategory = summary?.hasCategory ?? currentExpected?.hasCategory ?? false;
-  const splitOptions: { id: BreakdownSplit; label: string }[] = [];
-  if (hasGroup) splitOptions.push({ id: 'group', label: 'Group' });
+  const splitOptions: { id: BreakdownSplit; label: string }[] = [{ id: 'group', label: 'Group' }];
   if (hasCategory) splitOptions.push({ id: 'category', label: 'Category' });
   if (hasGroup && hasCategory) splitOptions.push({ id: 'group_category', label: 'Group + category' });
-  const activeSplit = splitOptions.some((option) => option.id === splitBy)
-    ? splitBy
-    : (splitOptions[0]?.id ?? null);
+  const defaultSplit: BreakdownSplit = hasCategory && !hasGroup ? 'category' : 'group';
+  const activeSplit = splitOptions.some((option) => option.id === splitBy) ? splitBy! : defaultSplit;
 
   const groupBreakdown = summary && hasGroup ? breakdown(expectedRows, summary.foundHosts, 'group') : [];
   const groupOrder = new Map(groupBreakdown.map((entry, index) => [entry.group ?? '', index]));
@@ -265,77 +268,42 @@ export function Coverage() {
     (activeMissingPage + 1) * MISSING_PAGE_SIZE,
   );
 
-  const selectedLeaderGroups = groups.filter((group) => settings.groups.includes(group.id));
-  const leaderByKey = new Map(
-    selectedLeaderGroups.map((group) => [
-      group.id.toLowerCase(),
-      {
-        group,
-        counts: runData?.groupCounts[group.id] ?? { deployed: 0, connected: 0, sending: 0 },
-      },
-    ]),
-  );
-  const groupSplitRows = (() => {
-    if (!summary || activeSplit !== 'group') return [];
-    const seen = new Set<string>();
-    const rows = groupBreakdown.map((entry) => {
-      const name = entry.group ?? '(blank)';
-      const matched = leaderByKey.get(name.toLowerCase());
-      if (matched) seen.add(matched.group.id.toLowerCase());
-      return {
-        key: 'csv:' + name,
-        label: matched ? groupLabel(matched.group) : name,
-        expected: entry.expected,
-        found: entry.found,
-        missing: entry.missing,
-        leader: matched
-          ? {
-              ...matched.counts,
-              notSending: Math.max(0, matched.counts.connected - matched.counts.sending),
-            }
-          : null,
-      };
-    });
-    for (const [key, matched] of leaderByKey) {
-      if (seen.has(key)) continue;
-      const notSending = Math.max(0, matched.counts.connected - matched.counts.sending);
-      rows.push({
-        key: 'leader:' + matched.group.id,
-        label: groupLabel(matched.group),
-        expected: 0,
-        found: 0,
-        missing: 0,
-        leader: { ...matched.counts, notSending },
-      });
-    }
-    return rows
-      .filter(
-        (row) =>
-          row.expected > 0 ||
-          row.found > 0 ||
-          row.missing > 0 ||
-          (row.leader !== null &&
-            (row.leader.deployed > 0 ||
-              row.leader.connected > 0 ||
-              row.leader.sending > 0 ||
-              row.leader.notSending > 0)),
-      )
-      .sort((a, b) => {
-        const aIsCsv = a.expected > 0 ? 0 : 1;
-        const bIsCsv = b.expected > 0 ? 0 : 1;
-        if (aIsCsv !== bIsCsv) return aIsCsv - bIsCsv;
-        if (a.expected > 0) return b.missing - a.missing || a.label.localeCompare(b.label);
-        return (b.leader?.notSending ?? 0) - (a.leader?.notSending ?? 0) || a.label.localeCompare(b.label);
-      });
-  })();
-  const leaderOnlyRows = selectedLeaderGroups
-    .map((group) => {
-      const counts = runData?.groupCounts[group.id] ?? { deployed: 0, connected: 0, sending: 0 };
-      const notSending = Math.max(0, counts.connected - counts.sending);
-      return { group, label: groupLabel(group), counts, notSending };
-    })
-    .filter((row) => row.counts.deployed > 0 || row.counts.connected > 0 || row.counts.sending > 0 || row.notSending > 0)
-    .sort((a, b) => b.notSending - a.notSending || a.label.localeCompare(b.label));
+  const groupById = new Map(groups.map((group) => [group.id, group]));
+  const seenGroups = new Set<string>();
+  const groupRows =
+    summary && activeSplit === 'group'
+      ? [
+          ...groupBreakdown.map((entry) => {
+            const name = entry.group ?? '(blank)';
+            seenGroups.add(name);
+            const known = groupById.get(name);
+            return {
+              key: 'csv:' + name,
+              label: known ? groupLabel(known) : name,
+              csv: entry,
+              leader: runData.groupCounts[name] ?? null,
+            };
+          }),
+          ...groups
+            .filter(
+              (group) =>
+                settings.groups.includes(group.id) &&
+                !seenGroups.has(group.id) &&
+                (runData.groupCounts[group.id]?.deployed ?? 0) > 0,
+            )
+            .sort(
+              (a, b) =>
+                (runData.groupCounts[b.id]?.deployed ?? 0) -
+                (runData.groupCounts[a.id]?.deployed ?? 0),
+            )
+            .map((group) => ({
+              key: 'leader:' + group.id,
+              label: groupLabel(group),
+              csv: null,
+              leader: runData.groupCounts[group.id] ?? null,
+            })),
+        ]
+      : [];
   const categoryBreakdownRows =
     summary && (activeSplit === 'category' || activeSplit === 'group_category')
       ? breakdown(expectedRows, summary.foundHosts, activeSplit)
@@ -344,10 +312,11 @@ export function Coverage() {
     (total, value) => ({
       deployed: total.deployed + value.deployed,
       connected: total.connected + value.connected,
-      sending: total.sending + value.sending,
+      active: total.active + value.active,
     }),
-    { deployed: 0, connected: 0, sending: 0 },
+    { deployed: 0, connected: 0, active: 0 },
   );
+  const runRangeId = settings.lastRun?.rangeId ?? range.id;
   const canRun =
     (currentExpected ? currentExpected.rows.length > 0 : Boolean(storedList)) &&
     settings.groups.length > 0 &&
@@ -520,9 +489,10 @@ export function Coverage() {
         {runError && <div className="error-banner" style={{ marginTop: 12 }}>{runError}</div>}
         {!runData && settings.lastRun && (
           <div className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>
-            Last run {new Date(settings.lastRun.at).toLocaleString()} · Expected {formatCount(settings.lastRun.expected)} ·
-            {' '}Found {formatCount(settings.lastRun.found)} · Deployed {formatCount(settings.lastRun.deployed)} ·
-            {' '}Connected {formatCount(settings.lastRun.connected)} · Sending {formatCount(settings.lastRun.sending)}
+            Last run {new Date(settings.lastRun.at).toLocaleString()} over the {rangeText(settings.lastRun.rangeId)} ·
+            {' '}Expected {formatCount(settings.lastRun.expected)} · Found {formatCount(settings.lastRun.found)} ·
+            {' '}Deployed {formatCount(settings.lastRun.deployed)} ·
+            {' '}Connected {formatCount(settings.lastRun.connected)} ({formatCount(settings.lastRun.active)} active at last heartbeat)
           </div>
         )}
       </Card>
@@ -532,10 +502,22 @@ export function Coverage() {
           <div className="grid grid-3">
             <StatTile label="Expected" value={formatCount(summary.expected)} accent="var(--accent)" />
             <StatTile label="Found" value={formatCount(summary.found)} accent="var(--good)" />
+            <StatTile label="Missing" value={formatCount(summary.missingHosts.length)} accent="var(--series-drop)" />
             <StatTile label="% found" value={percent(summary.found, summary.expected)} accent="var(--series-in)" />
             <StatTile label="Deployed" value={formatCount(groupTotals.deployed)} accent="var(--accent)" />
-            <StatTile label="Connected" value={formatCount(groupTotals.connected)} accent="var(--good)" />
-            <StatTile label="Sending" value={formatCount(groupTotals.sending)} accent="var(--series-in)" />
+            <StatTile
+              label="Connected"
+              value={formatCount(groupTotals.connected)}
+              accent="var(--good)"
+              foot={formatCount(groupTotals.active) + ' active at last heartbeat'}
+            />
+          </div>
+          <div className="muted" style={{ fontSize: 12.5 }}>
+            Found: hosts in the search over the {rangeText(runRangeId)}.
+            {' '}Deployed and Connected: live Leader counts for the {settings.groups.length} selected{' '}
+            {settings.groups.length === 1 ? 'group' : 'groups'} when this ran.
+            {' '}Active: the last heartbeat reported events out.
+            {range.id !== runRangeId && ' The time range changed. Run coverage again to update.'}
           </div>
 
           <Card title="Search results" note={formatCount(summary.searchRows) + ' rows → ' + formatCount(summary.distinctHosts) + ' distinct hosts'}>
@@ -560,7 +542,7 @@ export function Coverage() {
           </Card>
 
           <Card title="Breakdown">
-            {splitOptions.length > 0 && (
+            {splitOptions.length > 1 && (
               <div style={{ marginBottom: 14 }}>
                 <span className="control-label">Split by</span>
                 <div className="pill-tabs">
@@ -588,27 +570,32 @@ export function Coverage() {
                       <th className="no-sort num">% found</th>
                       <th className="no-sort num">Deployed</th>
                       <th className="no-sort num">Connected</th>
-                      <th className="no-sort num">Sending</th>
-                      <th className="no-sort num">Not sending</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {groupSplitRows.map((row) => (
+                    {groupRows.map((row) => (
                       <tr key={row.key}>
                         <td>{row.label}</td>
-                        <td className="num">{formatCount(row.expected)}</td>
-                        <td className="num">{formatCount(row.found)}</td>
-                        <td className="num">{formatCount(row.missing)}</td>
-                        <td className="num">{percent(row.found, row.expected)}</td>
+                        <td className="num">{row.csv ? formatCount(row.csv.expected) : '—'}</td>
+                        <td className="num">{row.csv ? formatCount(row.csv.found) : '—'}</td>
+                        <td className="num">{row.csv ? formatCount(row.csv.missing) : '—'}</td>
+                        <td className="num">{row.csv ? percent(row.csv.found, row.csv.expected) : '—'}</td>
                         <td className="num">{row.leader ? formatCount(row.leader.deployed) : '—'}</td>
-                        <td className="num">{row.leader ? formatCount(row.leader.connected) : '—'}</td>
-                        <td className="num">{row.leader ? formatCount(row.leader.sending) : '—'}</td>
-                        <td className="num">{row.leader ? formatCount(row.leader.notSending) : '—'}</td>
+                        <td className="num">
+                          {row.leader ? (
+                            <>
+                              {formatCount(row.leader.connected)}
+                              <div className="muted" style={{ fontSize: 11.5 }}>{formatCount(row.leader.active)} active</div>
+                            </>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              ) : activeSplit === 'category' || activeSplit === 'group_category' ? (
+              ) : (
                 <table className="data">
                   <thead>
                     <tr>
@@ -629,29 +616,6 @@ export function Coverage() {
                         <td className="num">{formatCount(row.found)}</td>
                         <td className="num">{formatCount(row.missing)}</td>
                         <td className="num">{percent(row.found, row.expected)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <table className="data">
-                  <thead>
-                    <tr>
-                      <th className="no-sort">Group</th>
-                      <th className="no-sort num">Deployed</th>
-                      <th className="no-sort num">Connected</th>
-                      <th className="no-sort num">Sending</th>
-                      <th className="no-sort num">Not sending</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {leaderOnlyRows.map(({ group, label, counts, notSending }) => (
-                      <tr key={group.id}>
-                        <td>{label}</td>
-                        <td className="num">{formatCount(counts.deployed)}</td>
-                        <td className="num">{formatCount(counts.connected)}</td>
-                        <td className="num">{formatCount(counts.sending)}</td>
-                        <td className="num">{formatCount(notSending)}</td>
                       </tr>
                     ))}
                   </tbody>
