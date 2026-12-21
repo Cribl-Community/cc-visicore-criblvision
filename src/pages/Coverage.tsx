@@ -201,6 +201,8 @@ export function Coverage() {
     .slice(0, 500);
   const groupExpected = (groupId: string) =>
     expectedRows.filter((row) => row.group?.toLowerCase() === groupId.toLowerCase()).length;
+  const groupMissing = (groupId: string) =>
+    summary?.byGroup.find((entry) => entry.group.toLowerCase() === groupId.toLowerCase())?.missing ?? 0;
   const groupTotals = Object.values(runData?.groupCounts ?? {}).reduce(
     (total, value) => ({
       deployed: total.deployed + value.deployed,
@@ -422,6 +424,7 @@ export function Coverage() {
                   <tr>
                     <th>Group</th>
                     {hasGroup && <th>Expected</th>}
+                    {hasGroup && <th>Missing</th>}
                     <th>Deployed</th>
                     <th>Connected</th>
                     <th>Sending</th>
@@ -434,19 +437,32 @@ export function Coverage() {
                     .filter((group) => settings.groups.includes(group.id))
                     .map((group) => {
                       const counts = runData.groupCounts[group.id] ?? { deployed: 0, connected: 0, sending: 0 };
-                      const expectedCount = groupExpected(group.id);
-                      return (
-                        <tr key={group.id}>
-                          <td>{groupLabel(group)}</td>
-                          {hasGroup && <td>{formatCount(expectedCount)}</td>}
-                          <td>{formatCount(counts.deployed)}</td>
-                          <td>{formatCount(counts.connected)}</td>
-                          <td>{formatCount(counts.sending)}</td>
-                          <td>{formatCount(Math.max(0, counts.connected - counts.sending))}</td>
-                          <td>{hasGroup ? percent(counts.sending, expectedCount) : '—'}</td>
-                        </tr>
-                      );
-                    })}
+                      const notSending = Math.max(0, counts.connected - counts.sending);
+                      return {
+                        group,
+                        counts,
+                        notSending,
+                        expectedCount: groupExpected(group.id),
+                        missingCount: groupMissing(group.id),
+                      };
+                    })
+                    .sort((a, b) =>
+                      hasGroup
+                        ? b.missingCount - a.missingCount || groupLabel(a.group).localeCompare(groupLabel(b.group))
+                        : b.notSending - a.notSending || groupLabel(a.group).localeCompare(groupLabel(b.group)),
+                    )
+                    .map(({ group, counts, notSending, expectedCount, missingCount }) => (
+                      <tr key={group.id}>
+                        <td>{groupLabel(group)}</td>
+                        {hasGroup && <td>{formatCount(expectedCount)}</td>}
+                        {hasGroup && <td>{formatCount(missingCount)}</td>}
+                        <td>{formatCount(counts.deployed)}</td>
+                        <td>{formatCount(counts.connected)}</td>
+                        <td>{formatCount(counts.sending)}</td>
+                        <td>{formatCount(notSending)}</td>
+                        <td>{hasGroup ? percent(counts.sending, expectedCount) : '—'}</td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
@@ -484,9 +500,34 @@ export function Coverage() {
                 placeholder="Filter host keys"
               />
             </label>
-            <div className="mono" style={{ marginTop: 10, overflowWrap: 'anywhere' }}>
-              {filteredMissing.map((host) => host.host).join(', ') || 'No matching hosts.'}
-            </div>
+            {hasGroup ? (
+              filteredMissing.length === 0 ? (
+                <div className="mono" style={{ marginTop: 10 }}>No matching hosts.</div>
+              ) : (
+                <div style={{ marginTop: 10, display: 'grid', gap: 10 }}>
+                  {summary.byGroup.map((entry) => {
+                    const hosts = filteredMissing
+                      .filter((host) => (host.group || '(blank)') === entry.group)
+                      .map((host) => host.host);
+                    if (hosts.length === 0) return null;
+                    return (
+                      <div key={entry.group}>
+                        <div style={{ fontSize: 12.5, fontWeight: 600 }}>
+                          {entry.group} ({formatCount(entry.missing)})
+                        </div>
+                        <div className="mono" style={{ marginTop: 4, overflowWrap: 'anywhere' }}>
+                          {hosts.join(', ')}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            ) : (
+              <div className="mono" style={{ marginTop: 10, overflowWrap: 'anywhere' }}>
+                {filteredMissing.map((host) => host.host).join(', ') || 'No matching hosts.'}
+              </div>
+            )}
             {filteredMissing.length < summary.missingHosts.length && (
               <div className="muted" style={{ marginTop: 7, fontSize: 12 }}>
                 Showing {formatCount(filteredMissing.length)} matching hosts, up to the first 500.

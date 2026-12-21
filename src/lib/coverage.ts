@@ -45,6 +45,13 @@ export interface CategoryCoverage {
   found: number;
 }
 
+export interface GroupCoverage {
+  group: string;
+  expected: number;
+  found: number;
+  missing: number;
+}
+
 export interface CoverageSummary {
   expected: number;
   found: number;
@@ -59,6 +66,7 @@ export interface CoverageSummary {
   multiSpellingCount: number;
   multiSpellings: string[];
   byCategory: CategoryCoverage[];
+  byGroup: GroupCoverage[];
 }
 
 function csvRecords(text: string): string[][] {
@@ -304,6 +312,7 @@ export function summarize(searchRows: CoverageSearchRow[], expected: NormalizedE
     .filter(([host]) => !expectedHosts.has(host))
     .map(([host, value]) => ({ host, rows: value.rows }));
   const categoryCounts = new Map<string, CategoryCoverage>();
+  const groupCounts = new Map<string, GroupCoverage>();
 
   for (const row of expected.rows) {
     const category = row.category || '(blank)';
@@ -311,6 +320,15 @@ export function summarize(searchRows: CoverageSearchRow[], expected: NormalizedE
     current.expected++;
     if (found.has(row.host)) current.found++;
     categoryCounts.set(category, current);
+
+    if (expected.hasGroup) {
+      const group = row.group || '(blank)';
+      const groupCurrent = groupCounts.get(group) ?? { group, expected: 0, found: 0, missing: 0 };
+      groupCurrent.expected++;
+      if (found.has(row.host)) groupCurrent.found++;
+      else groupCurrent.missing++;
+      groupCounts.set(group, groupCurrent);
+    }
   }
 
   const multiSpellings = Array.from(found.entries())
@@ -331,5 +349,8 @@ export function summarize(searchRows: CoverageSearchRow[], expected: NormalizedE
     multiSpellingCount: multiSpellings.length,
     multiSpellings: multiSpellings.slice(0, 500),
     byCategory: Array.from(categoryCounts.values()).sort((a, b) => a.category.localeCompare(b.category)),
+    byGroup: Array.from(groupCounts.values()).sort(
+      (a, b) => b.missing - a.missing || a.group.localeCompare(b.group),
+    ),
   };
 }

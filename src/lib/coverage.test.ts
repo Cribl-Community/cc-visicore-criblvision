@@ -93,3 +93,21 @@ test('summary rebuilds the expected list from stored lookup rows', () => {
   assert.equal(result.unexpectedCount, 1);
   assert.deepEqual(result.byCategory, [{ category: 'X', expected: 2, found: 1 }]);
 });
+
+test('summary counts expected, found, and missing hosts per group, sorted worst first', () => {
+  const expected = normalizeExpected(
+    parseCsv('host,group\nH1,GROUP-A\nH2,GROUP-A\nH3,GROUP-B\nH4,GROUP-B\nH5,GROUP-B'),
+    ['GROUP-A', 'GROUP-B'],
+  );
+  const result = summarize(
+    [
+      { host: 'H1', f: 1, rows: 1, spellings: 1 },
+      { host: 'H3', f: 1, rows: 1, spellings: 1 },
+    ],
+    expected,
+  );
+  assert.deepEqual(result.byGroup, [
+    { group: 'GROUP-B', expected: 3, found: 1, missing: 2 },
+    { group: 'GROUP-A', expected: 2, found: 1, missing: 1 },
+  ]);
+});
