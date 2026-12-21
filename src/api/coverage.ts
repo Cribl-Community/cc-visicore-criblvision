@@ -125,6 +125,9 @@ export async function runCoverage(
   storedChunkCount = 0,
   onUploadComplete?: (chunkCount: number) => void,
 ): Promise<CoverageRun> {
+  if (expected && expected.rows.length >= MAX_HOST_ROWS) {
+    throw new Error('The expected list has ' + MAX_HOST_ROWS.toLocaleString() + ' or more hosts. Split the list so coverage counts stay exact.');
+  }
   const chunkCount = expected ? chunk(expected.rows, CHUNK_ROWS).length : storedChunkCount;
   if (chunkCount < 1) throw new Error('Upload a CSV with at least one expected host.');
   const query = IS_DEMO ? '' : buildCoverageQuery(userQuery, hostField, chunkCount);
