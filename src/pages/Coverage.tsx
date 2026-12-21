@@ -231,7 +231,7 @@ export function Coverage() {
     <>
       <Card title="Expected host list" note={fileName || 'CSV required'}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 18 }}>
-          <label className="control">
+          <label>
             <span className="control-label">CSV file</span>
             <input
               className="select"
@@ -280,7 +280,7 @@ export function Coverage() {
 
       <Card title="Coverage settings">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 18 }}>
-          <label className="control">
+          <label>
             <span className="control-label">Time range</span>
             <input
               className="select mono"
@@ -290,7 +290,7 @@ export function Coverage() {
               onChange={(event) => changeSettings({ earliest: event.target.value })}
             />
           </label>
-          <label className="control">
+          <label>
             <span className="control-label">Host field</span>
             <input
               className="select mono"
@@ -301,7 +301,7 @@ export function Coverage() {
             />
           </label>
         </div>
-        <label className="control" style={{ display: 'block', marginTop: 16 }}>
+        <label style={{ display: 'block', marginTop: 16 }}>
           <span className="control-label">Validation query</span>
           <textarea
             className="select logic-query"
@@ -320,7 +320,7 @@ export function Coverage() {
       </Card>
 
       <Card title="Groups and fleets" note={settings.groups.length + ' selected'}>
-        <label className="control" style={{ maxWidth: 420 }}>
+        <label style={{ maxWidth: 420 }}>
           <span className="control-label">Filter groups</span>
           <input
             className="select"
@@ -500,7 +500,7 @@ export function Coverage() {
           )}
 
           <Card title="Missing hosts" note={formatCount(summary.missingHosts.length) + ' missing'}>
-            <label className="control" style={{ maxWidth: 420 }}>
+            <label style={{ maxWidth: 420 }}>
               <span className="control-label">Filter missing hosts</span>
               <input
                 className="select mono"
