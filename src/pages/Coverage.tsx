@@ -196,9 +196,18 @@ export function Coverage() {
     : settings.chunkCount > 0
       ? 'Using the stored list (' + formatCount(settings.chunkCount) + ' lookup chunks)'
       : '';
-  const filteredMissing = (summary?.missingHosts ?? [])
-    .filter((host) => host.host.toLowerCase().includes(missingFilter.trim().toLowerCase()))
-    .slice(0, 500);
+  const groupOrder = new Map(summary?.byGroup.map((entry, index) => [entry.group, index]));
+  const matchingMissing = (summary?.missingHosts ?? []).filter((host) =>
+    host.host.toLowerCase().includes(missingFilter.trim().toLowerCase()),
+  );
+  if (hasGroup) {
+    matchingMissing.sort(
+      (a, b) =>
+        (groupOrder.get(a.group || '(blank)') ?? Number.MAX_SAFE_INTEGER) -
+        (groupOrder.get(b.group || '(blank)') ?? Number.MAX_SAFE_INTEGER),
+    );
+  }
+  const filteredMissing = matchingMissing.slice(0, 500);
   const groupExpected = (groupId: string) =>
     expectedRows.filter((row) => row.group?.toLowerCase() === groupId.toLowerCase()).length;
   const groupMissing = (groupId: string) =>
