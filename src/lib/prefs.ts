@@ -120,11 +120,15 @@ function sanitize(v: unknown): Prefs {
   return p;
 }
 
-/** The saved prefs, or null when they can't be read. */
+/** True once a saved record has been read, so a later failure can't mean "nothing saved yet". */
+let recordRead = false;
+
+/** The saved prefs ({} when nothing is saved yet), or null when they can't be read. */
 async function readPrefs(): Promise<Prefs | null> {
   try {
     if (!API_URL) return sanitize(JSON.parse(localStorage.getItem(LS_KEY) ?? '{}'));
     const res = await limitedFetch(KV_URL, { headers: { accept: 'application/json' } });
+    if (res.status === 404) return {};
     if (!res.ok) return null;
     const body: unknown = await res.json();
     // KV entries may come back either raw or wrapped as { value: ... }.
@@ -132,9 +136,11 @@ async function readPrefs(): Promise<Prefs | null> {
       body && typeof body === 'object' && 'value' in (body as Record<string, unknown>)
         ? (body as Record<string, unknown>).value
         : body;
+    recordRead = true;
     return sanitize(inner);
   } catch {
-    return null;
+    // Some Cribl builds throw, instead of answering 404, for a record that was never saved.
+    return recordRead ? null : {};
   }
 }
 
@@ -159,9 +165,12 @@ export function savePrefs(patch: Partial<Prefs>): void {
   pending = { ...pending, ...patch };
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
-    // Everyone who uses the app shares these prefs, so add our changes to the latest saved copy.
-    const data = JSON.stringify(await refreshPrefs());
+    const saved = await readPrefs();
+    // Saving without the latest copy could erase a colleague's changes. Ours go out with the next save.
+    if (!saved) return;
+    cache = { ...saved, ...pending };
     pending = {};
+    const data = JSON.stringify(cache);
     if (!API_URL) {
       try {
         localStorage.setItem(LS_KEY, data);
