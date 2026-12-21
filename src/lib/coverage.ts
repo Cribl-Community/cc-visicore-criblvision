@@ -5,6 +5,8 @@ export interface CsvHostRow {
 }
 
 export interface ParsedCoverageCsv {
+  headers?: string[];
+  records?: string[][];
   rows: CsvHostRow[];
   hasGroup: boolean;
   hasCategory: boolean;
@@ -12,9 +14,11 @@ export interface ParsedCoverageCsv {
 
 export interface ExpectedHost extends CsvHostRow {
   host: string;
+  source?: string[];
 }
 
 export interface NormalizedExpected {
+  headers?: string[];
   rows: ExpectedHost[];
   sourceRows: number;
   emptyHostRows: number;
@@ -128,13 +132,15 @@ export function parseCsv(text: string): ParsedCoverageCsv {
   const records = csvRecords(text);
   if (records.length === 0) throw new Error('CSV is empty. Expected headers: host,group,category.');
 
-  const headers = records[0].map((header) => header.trim().replace(/^\uFEFF/, '').toLowerCase());
+  const rawHeaders = records[0].map((header) => header.trim().replace(/^\uFEFF/, ''));
+  const headers = rawHeaders.map((header) => header.toLowerCase());
   const hostIndex = headers.indexOf('host');
   if (hostIndex < 0) throw new Error('Missing required host header. Expected headers: host,group,category.');
 
   const groupIndex = headers.indexOf('group');
   const categoryIndex = headers.indexOf('category');
-  const rows = records.slice(1).map((record) => {
+  const dataRecords = records.slice(1);
+  const rows = dataRecords.map((record) => {
     const value = (index: number) => (index < 0 ? '' : (record[index] ?? '').trim());
     const host = value(hostIndex);
     const group = value(groupIndex);
@@ -146,7 +152,7 @@ export function parseCsv(text: string): ParsedCoverageCsv {
     };
   });
 
-  return { rows, hasGroup: groupIndex >= 0, hasCategory: categoryIndex >= 0 };
+  return { headers: rawHeaders, records: dataRecords, rows, hasGroup: groupIndex >= 0, hasCategory: categoryIndex >= 0 };
 }
 
 export function normalizeExpected(parsed: ParsedCoverageCsv, groupIds: string[] = []): NormalizedExpected {
@@ -159,7 +165,8 @@ export function normalizeExpected(parsed: ParsedCoverageCsv, groupIds: string[] 
   let emptyHostRows = 0;
   let duplicateRows = 0;
 
-  for (const source of parsed.rows) {
+  for (let index = 0; index < parsed.rows.length; index++) {
+    const source = parsed.rows[index];
     const host = hostKey(source.host);
     if (!host) {
       emptyHostRows++;
@@ -173,10 +180,12 @@ export function normalizeExpected(parsed: ParsedCoverageCsv, groupIds: string[] 
       unknownGroups.set(rawGroup.toLowerCase(), rawGroup);
     }
 
+    const record = parsed.records?.[index];
     const normalized: ExpectedHost = {
       host,
       ...(parsed.hasGroup ? { group } : {}),
       ...(parsed.hasCategory ? { category } : {}),
+      ...(record ? { source: record } : {}),
     };
     const first = firstByHost.get(host);
     if (!first) {
@@ -191,6 +200,7 @@ export function normalizeExpected(parsed: ParsedCoverageCsv, groupIds: string[] 
   }
 
   return {
+    ...(parsed.headers ? { headers: parsed.headers } : {}),
     rows,
     sourceRows: parsed.rows.length,
     emptyHostRows,
@@ -226,6 +236,16 @@ export function toLookupCsv(rows: ExpectedHost[]): string {
         .map(csvCell)
         .join(','),
     );
+  }
+  return lines.join('\n') + '\n';
+}
+
+export function toMissingCsv(rows: ExpectedHost[], headers?: string[]): string {
+  if (!headers || headers.length === 0) return toLookupCsv(rows);
+  const lines = [headers.map(csvCell).join(',')];
+  for (const row of rows) {
+    const cells = row.source ?? [row.host, row.group ?? '', row.category ?? ''];
+    lines.push(cells.map(csvCell).join(','));
   }
   return lines.join('\n') + '\n';
 }

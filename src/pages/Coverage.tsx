@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Group } from '../api/types';
 import { getCoverageGroups, runCoverage, type CoverageRun } from '../api/coverage';
-import { IS_DEMO } from '../api/client';
+import { getCurrentUser, IS_DEMO } from '../api/client';
 import { demoCoverageCsvText } from '../api/demo/coverage';
-import { Card, StatTile } from '../components/ui';
+import { Card, Pager, StatTile } from '../components/ui';
 import {
   breakdown,
   normalizeExpected,
   parseCsv,
-  toLookupCsv,
+  toMissingCsv,
   type BreakdownSplit,
   type ExpectedHost,
   type NormalizedExpected,
@@ -17,6 +17,8 @@ import {
 } from '../lib/coverage';
 import { loadPrefs, savePrefs, type CoveragePrefs } from '../lib/prefs';
 import { useApp } from '../state/AppContext';
+
+const MISSING_PAGE_SIZE = 25;
 
 const DEFAULT_SETTINGS: CoveragePrefs = {
   groups: [],
@@ -37,12 +39,12 @@ function groupLabel(group: Group): string {
   return group.id + (group.isFleet ? ' (fleet)' : group.type === 'edge' ? ' (edge)' : '');
 }
 
-function downloadMissingCsv(rows: ExpectedHost[]) {
-  const blob = new Blob([toLookupCsv(rows)], { type: 'text/csv;charset=utf-8' });
+function downloadMissingCsv(rows: ExpectedHost[], headers?: string[], fileName = '') {
+  const blob = new Blob([toMissingCsv(rows, headers)], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'coverage-missing-hosts.csv';
+  link.download = fileName ? fileName.replace(/\.csv$/i, '') + '-missing.csv' : 'coverage-missing-hosts.csv';
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -67,6 +69,7 @@ export function Coverage() {
   const [busy, setBusy] = useState(false);
   const [groupFilter, setGroupFilter] = useState('');
   const [missingFilter, setMissingFilter] = useState('');
+  const [missingPage, setMissingPage] = useState(0);
   const [splitBy, setSplitBy] = useState<BreakdownSplit>('group');
   const groupSetup = useRef(false);
   const demoRunStarted = useRef(false);
@@ -152,13 +155,16 @@ export function Coverage() {
     }
   }
 
-  const performRun = useCallback(async (data: NormalizedExpected | null, options: CoveragePrefs) => {
+  const performRun = useCallback(async (data: NormalizedExpected | null, options: CoveragePrefs, uploadFileName = '') => {
     const controller = new AbortController();
     runAbort.current = controller;
     setBusy(true);
     setRunError(null);
     setRunData(null);
+    setMissingPage(0);
+    let nextStoredList = options.storedList;
     try {
+      const uploadedBy = data ? (await getCurrentUser())?.email : undefined;
       const { groups, validationQuery, hostField, chunkCount } = options;
       const result = await runCoverage(
         data,
@@ -168,7 +174,13 @@ export function Coverage() {
         hostField,
         chunkCount,
         (uploadedChunkCount) => {
-          const next = { ...options, chunkCount: uploadedChunkCount };
+          nextStoredList = {
+            fileName: uploadFileName,
+            hosts: data?.rows.length ?? 0,
+            uploadedAt: Date.now(),
+            ...(uploadedBy ? { uploadedBy } : {}),
+          };
+          const next = { ...options, chunkCount: uploadedChunkCount, storedList: nextStoredList };
           setSettings(next);
           savePrefs({ coverage: next });
         },
@@ -185,7 +197,12 @@ export function Coverage() {
         connected: Object.values(counts).reduce((sum, value) => sum + value.connected, 0),
         sending: Object.values(counts).reduce((sum, value) => sum + value.sending, 0),
       };
-      const next = { ...options, chunkCount: result.chunkCount, lastRun };
+      const next = {
+        ...options,
+        chunkCount: result.chunkCount,
+        ...(nextStoredList ? { storedList: nextStoredList } : {}),
+        lastRun,
+      };
       setSettings(next);
       savePrefs({ coverage: next });
     } catch (error) {
@@ -209,8 +226,8 @@ export function Coverage() {
       return;
     }
     demoRunStarted.current = true;
-    void performRun(expected, settings);
-  }, [expected, groupsLoading, performRun, prefsLoaded, settings]);
+    void performRun(expected, settings, fileName);
+  }, [expected, fileName, groupsLoading, performRun, prefsLoaded, settings]);
 
   const visibleGroups = groups.filter((group) =>
     group.id.toLowerCase().includes(groupFilter.trim().toLowerCase()),
@@ -220,11 +237,6 @@ export function Coverage() {
   const expectedRows = summary?.expectedRows ?? currentExpected?.rows ?? [];
   const hasGroup = summary?.hasGroup ?? currentExpected?.hasGroup ?? false;
   const hasCategory = summary?.hasCategory ?? currentExpected?.hasCategory ?? false;
-  const sourceText = currentExpected
-    ? 'Using the uploaded file ' + fileName
-    : settings.chunkCount > 0
-      ? 'Using the stored list (' + formatCount(settings.chunkCount) + ' lookup chunks)'
-      : '';
   const splitOptions: { id: BreakdownSplit; label: string }[] = [];
   if (hasGroup) splitOptions.push({ id: 'group', label: 'Group' });
   if (hasCategory) splitOptions.push({ id: 'category', label: 'Category' });
@@ -251,7 +263,12 @@ export function Coverage() {
         (groupOrder.get(b.group || '(blank)') ?? Number.MAX_SAFE_INTEGER),
     );
   }
-  const filteredMissing = matchingMissing.slice(0, 500);
+  const missingPageCount = Math.max(1, Math.ceil(matchingMissing.length / MISSING_PAGE_SIZE));
+  const activeMissingPage = Math.min(missingPage, missingPageCount - 1);
+  const pagedMissing = matchingMissing.slice(
+    activeMissingPage * MISSING_PAGE_SIZE,
+    (activeMissingPage + 1) * MISSING_PAGE_SIZE,
+  );
 
   const selectedLeaderGroups = groups.filter((group) => settings.groups.includes(group.id));
   const leaderByKey = new Map(
@@ -364,10 +381,19 @@ export function Coverage() {
             </pre>
           </div>
         </div>
-        {expected && (
+        {expected ? (
           <div className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>
             {formatCount(expected.sourceRows)} parsed rows · {formatCount(expected.rows.length)} distinct expected hosts ·{' '}
-            {formatCount(expected.duplicateRows)} duplicate rows · {formatCount(expected.emptyHostRows)} empty host rows
+            {formatCount(expected.duplicateRows)} duplicate rows · {formatCount(expected.emptyHostRows)} empty host rows.
+            {' '}Running replaces the stored list for everyone.
+          </div>
+        ) : (
+          <div className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>
+            {settings.storedList
+              ? `No file chosen. Run coverage uses the stored list: ${formatCount(settings.storedList.hosts)} hosts from ${settings.storedList.fileName}, uploaded ${new Date(settings.storedList.uploadedAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })}${settings.storedList.uploadedBy ? ` by ${settings.storedList.uploadedBy}` : ''}.`
+              : settings.chunkCount > 0
+                ? `No file chosen. Run coverage uses the stored list (${formatCount(settings.chunkCount)} lookup chunks), uploaded before this version.${settings.lastRun ? ` Last run found ${formatCount(settings.lastRun.expected)} expected hosts.` : ''}`
+                : 'No file chosen and no stored list. Choose a CSV to run coverage.'}
           </div>
         )}
         {fileError && <div className="error-banner" style={{ marginTop: 12 }}>{fileError}</div>}
@@ -484,7 +510,7 @@ export function Coverage() {
 
       <Card title="Run coverage">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <button className="btn btn-primary" disabled={!canRun} onClick={() => void performRun(currentExpected, settings)}>
+          <button className="btn btn-primary" disabled={!canRun} onClick={() => void performRun(currentExpected, settings, fileName)}>
             {busy ? 'Running…' : 'Run coverage'}
           </button>
           {busy && (
@@ -492,7 +518,6 @@ export function Coverage() {
               Cancel
             </button>
           )}
-          {sourceText && <span className="muted">{sourceText}</span>}
           {expected && expected.rows.length === 0 && (
             <span className="muted">Choose a CSV with at least one non-empty host.</span>
           )}
@@ -649,46 +674,52 @@ export function Coverage() {
                 <input
                   className="select mono"
                   value={missingFilter}
-                  onChange={(event) => setMissingFilter(event.target.value)}
+                  onChange={(event) => {
+                    setMissingFilter(event.target.value);
+                    setMissingPage(0);
+                  }}
                   placeholder={hasGroup || hasCategory ? 'Filter host, group, or category' : 'Filter host keys'}
                 />
               </label>
               <button
                 className="btn btn-sm"
                 disabled={matchingMissing.length === 0}
-                onClick={() => downloadMissingCsv(matchingMissing)}
+                onClick={() => downloadMissingCsv(matchingMissing, currentExpected?.headers, currentExpected ? fileName : '')}
               >
                 Download CSV
               </button>
             </div>
-            {filteredMissing.length === 0 ? (
+            {pagedMissing.length === 0 ? (
               <div className="muted" style={{ marginTop: 12 }}>No matching hosts.</div>
             ) : (
-              <div className="table-wrap" style={{ marginTop: 12 }}>
-                <table className="data">
-                  <thead>
-                    <tr>
-                      <th className="no-sort">Host</th>
-                      {hasGroup && <th className="no-sort">Group</th>}
-                      {hasCategory && <th className="no-sort">Category</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredMissing.map((row) => (
-                      <tr key={row.host}>
-                        <td className="mono">{row.host}</td>
-                        {hasGroup && <td>{row.group || '(blank)'}</td>}
-                        {hasCategory && <td>{row.category || '(blank)'}</td>}
+              <>
+                <div className="table-wrap" style={{ marginTop: 12 }}>
+                  <table className="data">
+                    <thead>
+                      <tr>
+                        <th className="no-sort">Host</th>
+                        {hasGroup && <th className="no-sort">Group</th>}
+                        {hasCategory && <th className="no-sort">Category</th>}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {filteredMissing.length < matchingMissing.length && (
-              <div className="muted" style={{ marginTop: 7, fontSize: 12 }}>
-                Showing {formatCount(filteredMissing.length)} matching hosts, up to the first 500.
-              </div>
+                    </thead>
+                    <tbody>
+                      {pagedMissing.map((row) => (
+                        <tr key={row.host}>
+                          <td className="mono">{row.host}</td>
+                          {hasGroup && <td>{row.group || '(blank)'}</td>}
+                          {hasCategory && <td>{row.category || '(blank)'}</td>}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Pager
+                  page={activeMissingPage}
+                  pageSize={MISSING_PAGE_SIZE}
+                  total={matchingMissing.length}
+                  onPage={setMissingPage}
+                />
+              </>
             )}
           </Card>
 

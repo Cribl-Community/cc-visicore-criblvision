@@ -16,11 +16,19 @@ export interface CoverageLastRun {
   sending: number;
 }
 
+export interface CoverageStoredList {
+  fileName: string;
+  hosts: number;
+  uploadedAt: number;
+  uploadedBy?: string;
+}
+
 export interface CoveragePrefs {
   groups: string[];
   validationQuery: string;
   hostField: string;
   chunkCount: number;
+  storedList?: CoverageStoredList;
   lastRun?: CoverageLastRun;
 }
 
@@ -67,6 +75,23 @@ function sanitize(v: unknown): Prefs {
       hostField: typeof c.hostField === 'string' ? c.hostField : 'host',
       chunkCount: typeof c.chunkCount === 'number' ? c.chunkCount : 0,
     };
+    if (c.storedList && typeof c.storedList === 'object') {
+      const list = c.storedList as Record<string, unknown>;
+      if (
+        typeof list.fileName === 'string' &&
+        typeof list.hosts === 'number' &&
+        Number.isFinite(list.hosts) &&
+        typeof list.uploadedAt === 'number' &&
+        Number.isFinite(list.uploadedAt)
+      ) {
+        coverage.storedList = {
+          fileName: list.fileName,
+          hosts: list.hosts,
+          uploadedAt: list.uploadedAt,
+          ...(typeof list.uploadedBy === 'string' && list.uploadedBy ? { uploadedBy: list.uploadedBy } : {}),
+        };
+      }
+    }
     if (c.lastRun && typeof c.lastRun === 'object') {
       const run = c.lastRun as Record<string, unknown>;
       if (

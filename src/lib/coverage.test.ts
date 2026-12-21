@@ -8,6 +8,8 @@ import {
   normalizeExpected,
   parseCsv,
   summarize,
+  toLookupCsv,
+  toMissingCsv,
 } from './coverage.ts';
 
 test('host keys normalize short names and preserve IPv4 addresses', () => {
@@ -136,4 +138,28 @@ test('breakdown splits by group and category, sorted worst first', () => {
     { group: 'GROUP-B', category: 'WEB', expected: 2, found: 1, missing: 1 },
     { group: 'GROUP-A', category: 'WEB', expected: 1, found: 1, missing: 0 },
   ]);
+});
+
+test('missing host CSV export round-trips original headers and records while lookup CSV stays normalized', () => {
+  const csv = [
+    ' Owner ,Host,GROUP,Category',
+    'Team A,host0001.corp.example,ws-fleet-a,"web, edge"',
+    'Team B,HOST0002,ws-fleet-a,api',
+    'Team C,HOST0001,ws-fleet-b,db',
+  ].join('\n');
+  const expected = normalizeExpected(parseCsv(csv), ['WS-FLEET-A', 'WS-FLEET-B']);
+  const result = summarize([{ host: 'HOST0002', f: 1, rows: 1, spellings: 1 }], expected);
+
+  assert.equal(
+    toMissingCsv(result.missingHosts, expected.headers),
+    'Owner,Host,GROUP,Category\nTeam A,host0001.corp.example,ws-fleet-a,"web, edge"\n',
+  );
+  assert.equal(
+    toLookupCsv(expected.rows),
+    'host,group,category\nHOST0001,WS-FLEET-A,"WEB, EDGE"\nHOST0002,WS-FLEET-A,API\n',
+  );
+  assert.equal(
+    toMissingCsv([{ host: 'HOST0001', group: 'WS-FLEET-A', category: 'WEB' }]),
+    'host,group,category\nHOST0001,WS-FLEET-A,WEB\n',
+  );
 });

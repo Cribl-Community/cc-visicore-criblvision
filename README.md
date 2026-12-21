@@ -79,7 +79,8 @@ needed. Alerts are opt-in: nothing is created in your workspace until you enable
   disk, worker processes, and version drift. Its **Coverage** tab checks an uploaded
   expected-host list against the hosts that report, with a breakdown by group, category,
   or both (missing hosts worst first, with Leader deployed, connected and sending counts
-  per group) and a missing-host list you can filter and download as CSV.
+  per group) and a missing-host list you can filter, page, and download as CSV in the
+  same columns as your upload.
 - **Alerts:** Enable ready-made alerts, view scheduled alerts, manage native Cribl
   notifications, and add notification targets.
 - **Notifications:** Filter, search, and open recent system messages and fired
@@ -137,8 +138,8 @@ The per-node health bar on Sources and Destinations appears only for Edge fleets
 Stream worker nodes do not report health for each Source or Destination. Disabled
 or stopped Sources and Destinations report no metrics and do not appear in their
 lists. Log Analytics shows worker-group logs, not individual node logs or the
-Leader's own log. Coverage keeps one expected-host list per workspace, so each upload
-replaces the previous one.
+Leader's own log. Coverage keeps one expected-host list per workspace; each upload
+replaces it for everyone, and the page shows who uploaded the current list and when.
 
 ## Release versions
 
