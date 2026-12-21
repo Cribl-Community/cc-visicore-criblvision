@@ -126,8 +126,8 @@ export function Coverage() {
     const next: CoveragePrefs = {
       ...settings,
       groups: hasSavedCoveragePrefs ? restored : groups.map((group) => group.id),
-      validationQuery: settings.validationQuery || (IS_DEMO ? 'dataset="demo_events"' : 'dataset="default_logs" | summarize by host'),
-      hostField: settings.hostField || 'host',
+      validationQuery: settings.validationQuery || DEFAULT_SETTINGS.validationQuery,
+      hostField: settings.hostField || DEFAULT_SETTINGS.hostField,
     };
     setSettings(next);
   }, [groups, groupsError, groupsLoading, hasSavedCoveragePrefs, prefsLoaded, settings]);
@@ -189,20 +189,14 @@ export function Coverage() {
       );
       if (controller.signal.aborted) return;
       setRunData(result);
-      const counts = result.groupCounts;
       const lastRun = {
         at: Date.now(),
         rangeId: range.id,
         expected: result.summary.expected,
         found: result.summary.found,
-        deployed: Object.values(counts).reduce((sum, value) => sum + value.deployed, 0),
-        connected: Object.values(counts).reduce((sum, value) => sum + value.connected, 0),
-        active: Object.values(counts).reduce((sum, value) => sum + value.active, 0),
+        ...result.totals,
       };
-      const next = {
-        ...options,
-        lastRun,
-      };
+      const next = { ...options, lastRun };
       setSettings(next);
       savePrefs({ coverage: next });
     } catch (error) {
@@ -240,8 +234,7 @@ export function Coverage() {
   const splitOptions: { id: BreakdownSplit; label: string }[] = [{ id: 'group', label: 'Group' }];
   if (hasCategory) splitOptions.push({ id: 'category', label: 'Category' });
   if (hasGroup && hasCategory) splitOptions.push({ id: 'group_category', label: 'Group + category' });
-  const defaultSplit: BreakdownSplit = hasCategory && !hasGroup ? 'category' : 'group';
-  const activeSplit = splitOptions.some((option) => option.id === splitBy) ? splitBy! : defaultSplit;
+  const activeSplit = splitOptions.find((option) => option.id === splitBy)?.id ?? (hasCategory && !hasGroup ? 'category' : 'group');
 
   const groupBreakdown = summary && hasGroup ? breakdown(expectedRows, summary.foundHosts, 'group') : [];
   const groupOrder = new Map(groupBreakdown.map((entry, index) => [entry.group ?? '', index]));
@@ -268,54 +261,22 @@ export function Coverage() {
     (activeMissingPage + 1) * MISSING_PAGE_SIZE,
   );
 
-  const groupById = new Map(groups.map((group) => [group.id, group]));
-  const seenGroups = new Set<string>();
-  const groupRows =
-    summary && activeSplit === 'group'
-      ? [
-          ...groupBreakdown.map((entry) => {
-            const name = entry.group ?? '(blank)';
-            seenGroups.add(name);
-            const known = groupById.get(name);
-            return {
-              key: 'csv:' + name,
-              label: known ? groupLabel(known) : name,
-              csv: entry,
-              leader: runData.groupCounts[name] ?? null,
-            };
-          }),
-          ...groups
-            .filter(
-              (group) =>
-                settings.groups.includes(group.id) &&
-                !seenGroups.has(group.id) &&
-                (runData.groupCounts[group.id]?.deployed ?? 0) > 0,
-            )
-            .sort(
-              (a, b) =>
-                (runData.groupCounts[b.id]?.deployed ?? 0) -
-                (runData.groupCounts[a.id]?.deployed ?? 0),
-            )
-            .map((group) => ({
-              key: 'leader:' + group.id,
-              label: groupLabel(group),
-              csv: null,
-              leader: runData.groupCounts[group.id] ?? null,
-            })),
-        ]
-      : [];
+  const leaderCounts = runData?.groupCounts ?? {};
+  const labels = new Map(groups.map((group) => [group.id, groupLabel(group)]));
+  const listGroups = new Set(groupBreakdown.map((row) => row.group));
+  // The list's groups, worst first, then the selected groups it doesn't name.
+  const groupRows = [
+    ...groupBreakdown.map((row) => ({ name: row.group ?? '', hosts: row })),
+    ...settings.groups
+      .filter((id) => !listGroups.has(id) && (leaderCounts[id]?.deployed ?? 0) > 0)
+      .sort((a, b) => leaderCounts[b].deployed - leaderCounts[a].deployed)
+      .map((id) => ({ name: id, hosts: null })),
+  ];
   const categoryBreakdownRows =
     summary && (activeSplit === 'category' || activeSplit === 'group_category')
       ? breakdown(expectedRows, summary.foundHosts, activeSplit)
       : [];
-  const groupTotals = Object.values(runData?.groupCounts ?? {}).reduce(
-    (total, value) => ({
-      deployed: total.deployed + value.deployed,
-      connected: total.connected + value.connected,
-      active: total.active + value.active,
-    }),
-    { deployed: 0, connected: 0, active: 0 },
-  );
+  const groupTotals = runData?.totals ?? { deployed: 0, connected: 0, active: 0 };
   const runRangeId = settings.lastRun?.rangeId ?? range.id;
   const canRun =
     (currentExpected ? currentExpected.rows.length > 0 : Boolean(storedList)) &&
@@ -521,24 +482,14 @@ export function Coverage() {
           </div>
 
           <Card title="Search results" note={formatCount(summary.searchRows) + ' rows → ' + formatCount(summary.distinctHosts) + ' distinct hosts'}>
-            <div className="muted" style={{ fontSize: 12.5 }}>
-              {summary.multiSpellingCount > 0 && (
-                <div>
-                  {formatCount(summary.multiSpellingCount)} hosts have multiple raw spellings
-                  <div className="mono" style={{ marginTop: 5, overflowWrap: 'anywhere' }}>
-                    {summary.multiSpellings.join(', ')}
-                  </div>
+            {summary.multiSpellingCount > 0 && (
+              <div className="muted" style={{ fontSize: 12.5 }}>
+                {formatCount(summary.multiSpellingCount)} hosts have multiple raw spellings
+                <div className="mono" style={{ marginTop: 5, overflowWrap: 'anywhere' }}>
+                  {summary.multiSpellings.join(', ')}
                 </div>
-              )}
-              {runData.search.total > runData.search.rows.length && (
-                <div style={{ marginTop: summary.multiSpellingCount > 0 ? 6 : 0 }}>
-                  Showing {formatCount(runData.search.rows.length)} of {formatCount(runData.search.total)} Search rows.
-                </div>
-              )}
-              <div style={{ marginTop: summary.multiSpellingCount > 0 || runData.search.total > runData.search.rows.length ? 6 : 0 }}>
-                Expected list stored in {formatCount(runData.chunkCount)} lookup chunk(s).
               </div>
-            </div>
+            )}
           </Card>
 
           <Card title="Breakdown">
@@ -573,26 +524,29 @@ export function Coverage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {groupRows.map((row) => (
-                      <tr key={row.key}>
-                        <td>{row.label}</td>
-                        <td className="num">{row.csv ? formatCount(row.csv.expected) : '—'}</td>
-                        <td className="num">{row.csv ? formatCount(row.csv.found) : '—'}</td>
-                        <td className="num">{row.csv ? formatCount(row.csv.missing) : '—'}</td>
-                        <td className="num">{row.csv ? percent(row.csv.found, row.csv.expected) : '—'}</td>
-                        <td className="num">{row.leader ? formatCount(row.leader.deployed) : '—'}</td>
-                        <td className="num">
-                          {row.leader ? (
-                            <>
-                              {formatCount(row.leader.connected)}
-                              <div className="muted" style={{ fontSize: 11.5 }}>{formatCount(row.leader.active)} active</div>
-                            </>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {groupRows.map(({ name, hosts }) => {
+                      const leader = leaderCounts[name];
+                      return (
+                        <tr key={name}>
+                          <td>{labels.get(name) ?? name}</td>
+                          <td className="num">{hosts ? formatCount(hosts.expected) : '—'}</td>
+                          <td className="num">{hosts ? formatCount(hosts.found) : '—'}</td>
+                          <td className="num">{hosts ? formatCount(hosts.missing) : '—'}</td>
+                          <td className="num">{hosts ? percent(hosts.found, hosts.expected) : '—'}</td>
+                          <td className="num">{leader ? formatCount(leader.deployed) : '—'}</td>
+                          <td className="num">
+                            {leader ? (
+                              <>
+                                {formatCount(leader.connected)}
+                                <div className="muted" style={{ fontSize: 11.5 }}>{formatCount(leader.active)} active</div>
+                              </>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               ) : (

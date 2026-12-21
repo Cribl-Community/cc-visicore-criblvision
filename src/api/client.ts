@@ -1174,7 +1174,7 @@ export async function runSearch(
         body: JSON.stringify({ query: `.cancel query ${jobId}`, earliest: '-1m', latest: 'now' }),
       }).catch(() => {});
     }
-    throw new Error('Coverage run cancelled.');
+    throw new Error('Search cancelled.');
   };
 
   abortIfCancelled();

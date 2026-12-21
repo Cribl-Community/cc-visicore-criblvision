@@ -5,6 +5,7 @@ import {
   buildCoverageQuery,
   chunk,
   coverageChunkNumber,
+  MAX_HOST_ROWS,
   storedChunkCount,
   summarize,
   toLookupCsv,
@@ -22,8 +23,6 @@ import {
 const API_URL = (typeof window !== 'undefined' && window.CRIBL_API_URL) || '';
 const LOOKUPS = '/m/default_search/system/lookups';
 const CHUNK_ROWS = 40_000;
-/** Host rows read back from one coverage search; more would make the counts partial. */
-const MAX_HOST_ROWS = 200_000;
 
 export interface GroupCounts {
   deployed: number;
@@ -32,9 +31,8 @@ export interface GroupCounts {
 }
 
 export interface CoverageRun {
-  chunkCount: number;
   groupCounts: Record<string, GroupCounts>;
-  search: { rows: CoverageSearchRow[]; total: number };
+  totals: GroupCounts;
   summary: CoverageSummary;
 }
 
@@ -104,6 +102,12 @@ export async function uploadExpected(rows: ExpectedHost[]): Promise<number> {
   return chunks.length;
 }
 
+async function storedChunks(): Promise<number> {
+  if (IS_DEMO) return 1;
+  const items = (await apiGet<{ items?: LookupItem[] }>(LOOKUPS)).items ?? [];
+  return storedChunkCount(items.map((item) => item.id));
+}
+
 export async function countGroup(group: string): Promise<GroupCounts> {
   if (IS_DEMO) return demoCoverageCounts[group] ?? { deployed: 0, connected: 0, active: 0 };
 
@@ -129,11 +133,7 @@ export async function runCoverage(
   if (expected && expected.rows.length >= MAX_HOST_ROWS) {
     throw new Error('The expected list has ' + MAX_HOST_ROWS.toLocaleString() + ' or more hosts. Split the list so coverage counts stay exact.');
   }
-  const chunkCount = expected
-    ? chunk(expected.rows, CHUNK_ROWS).length
-    : IS_DEMO
-      ? 1
-      : storedChunkCount(((await apiGet<{ items?: LookupItem[] }>(LOOKUPS)).items ?? []).map((item) => item.id));
+  const chunkCount = expected ? chunk(expected.rows, CHUNK_ROWS).length : await storedChunks();
   if (chunkCount < 1) {
     throw new Error(expected ? 'Upload a CSV with at least one expected host.' : 'No stored list. Choose a CSV with at least one host.');
   }
@@ -165,10 +165,13 @@ export async function runCoverage(
     throw new Error(`Only ${search.rows.length.toLocaleString()} of ${search.total.toLocaleString()} search results could be read. Run coverage again.`);
   }
   const summary = summarize(search.rows, expected);
-  return {
-    chunkCount,
-    groupCounts: Object.fromEntries(groupPairs),
-    search,
-    summary,
-  };
+  const totals = groupPairs.reduce<GroupCounts>(
+    (acc, [, counts]) => ({
+      deployed: acc.deployed + counts.deployed,
+      connected: acc.connected + counts.connected,
+      active: acc.active + counts.active,
+    }),
+    { deployed: 0, connected: 0, active: 0 },
+  );
+  return { groupCounts: Object.fromEntries(groupPairs), totals, summary };
 }

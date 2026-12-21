@@ -1,3 +1,6 @@
+/** Host rows read back from one coverage search; more would make the counts partial. */
+export const MAX_HOST_ROWS = 200_000;
+
 export interface CsvHostRow {
   host: string;
   group?: string;
@@ -271,7 +274,9 @@ export function buildCoverageQuery(userQuery: string, hostField: string, chunkCo
   if (!Number.isInteger(chunkCount) || chunkCount < 1) throw new Error('Upload at least one expected host before running coverage.');
 
   const head =
-    'set max_results_per_search=200000;\n' +
+    'set max_results_per_search=' +
+    MAX_HOST_ROWS +
+    ';\n' +
     query +
     '\n| extend h=trim(@"\\s+", tostring(' +
     field +
