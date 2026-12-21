@@ -168,7 +168,9 @@ export function Coverage() {
     setMissingPage(0);
     let listStored = false;
     try {
-      const uploadedBy = data ? (await getCurrentUser())?.email : undefined;
+      const user = data ? await getCurrentUser() : null;
+      const uploadedBy = user?.email ?? user?.username;
+      if (controller.signal.aborted) throw new Error('Coverage run cancelled.');
       const result = await runCoverage(
         data,
         options.groups,

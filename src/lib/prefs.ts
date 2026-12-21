@@ -120,8 +120,8 @@ function sanitize(v: unknown): Prefs {
   return p;
 }
 
-/** True once a saved record has been read, so a later failure can't mean "nothing saved yet". */
-let recordRead = false;
+/** True once a record has been read or saved, so a later failure can't mean "nothing saved yet". */
+let recordExists = false;
 
 /** The saved prefs ({} when nothing is saved yet), or null when they can't be read. */
 async function readPrefs(): Promise<Prefs | null> {
@@ -136,11 +136,11 @@ async function readPrefs(): Promise<Prefs | null> {
       body && typeof body === 'object' && 'value' in (body as Record<string, unknown>)
         ? (body as Record<string, unknown>).value
         : body;
-    recordRead = true;
+    recordExists = true;
     return sanitize(inner);
   } catch {
     // Some Cribl builds throw, instead of answering 404, for a record that was never saved.
-    return recordRead ? null : {};
+    return recordExists ? null : {};
   }
 }
 
@@ -182,7 +182,11 @@ export function savePrefs(patch: Partial<Prefs>): void {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: data,
-      }).catch(() => {});
+      })
+        .then((res) => {
+          if (res.ok) recordExists = true;
+        })
+        .catch(() => {});
     }
   }, SAVE_DEBOUNCE_MS);
 }
