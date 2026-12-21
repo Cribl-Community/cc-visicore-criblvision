@@ -465,14 +465,14 @@ export function Coverage() {
         <>
           <div className="grid grid-3">
             <StatTile label="Expected" value={formatCount(summary.expected)} accent="var(--accent)" />
-            <StatTile label="Found" value={formatCount(summary.found)} accent="var(--good)" />
-            <StatTile label="Missing" value={formatCount(summary.missingHosts.length)} accent="var(--series-drop)" />
-            <StatTile label="% found" value={percent(summary.found, summary.expected)} accent="var(--series-in)" />
+            <StatTile label="Found" value={formatCount(summary.found)} accent="var(--chart-1)" />
+            <StatTile label="Missing" value={formatCount(summary.missingHosts.length)} accent="var(--chart-2)" />
+            <StatTile label="% found" value={percent(summary.found, summary.expected)} accent="var(--accent)" />
             <StatTile label="Deployed" value={formatCount(groupTotals.deployed)} accent="var(--accent)" />
             <StatTile
               label="Connected"
               value={formatCount(groupTotals.connected)}
-              accent="var(--good)"
+              accent="var(--chart-1)"
               foot={formatCount(groupTotals.active) + ' active at last heartbeat'}
             />
           </div>
