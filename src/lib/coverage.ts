@@ -216,6 +216,15 @@ export function normalizeExpected(parsed: ParsedCoverageCsv, groupIds: string[] 
   };
 }
 
+export function coverageChunkNumber(id: string): number {
+  const match = /^criblvision_coverage_(\d+)(?:\.csv)?$/.exec(id);
+  return match ? Number(match[1]) : 0;
+}
+
+export function storedChunkCount(lookupIds: string[]): number {
+  return lookupIds.reduce((max, id) => Math.max(max, coverageChunkNumber(id)), 0);
+}
+
 export function chunk<T>(rows: T[], size = 40_000): T[][] {
   if (!Number.isInteger(size) || size < 1) throw new Error('Chunk size must be a positive integer.');
   const chunks: T[][] = [];

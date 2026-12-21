@@ -15,7 +15,7 @@ import {
   type NormalizedExpected,
   type ParsedCoverageCsv,
 } from '../lib/coverage';
-import { loadPrefs, savePrefs, type CoveragePrefs } from '../lib/prefs';
+import { refreshPrefs, savePrefs, type CoveragePrefs, type CoverageStoredList } from '../lib/prefs';
 import { useApp } from '../state/AppContext';
 
 const MISSING_PAGE_SIZE = 25;
@@ -24,7 +24,6 @@ const DEFAULT_SETTINGS: CoveragePrefs = {
   groups: [],
   validationQuery: IS_DEMO ? 'dataset="demo_events"' : 'dataset="default_logs" | summarize by host',
   hostField: 'host',
-  chunkCount: 0,
 };
 
 function formatCount(value: number): string {
@@ -57,6 +56,7 @@ export function Coverage() {
   const [groupsLoading, setGroupsLoading] = useState(true);
   const [groupsError, setGroupsError] = useState<string | null>(null);
   const [settings, setSettings] = useState<CoveragePrefs>(DEFAULT_SETTINGS);
+  const [storedList, setStoredList] = useState<CoverageStoredList | undefined>(undefined);
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [hasSavedCoveragePrefs, setHasSavedCoveragePrefs] = useState(false);
   const [parsed, setParsed] = useState<ParsedCoverageCsv | null>(() =>
@@ -83,12 +83,13 @@ export function Coverage() {
 
   useEffect(() => {
     let alive = true;
-    void loadPrefs().then((prefs) => {
+    void refreshPrefs().then((prefs) => {
       if (!alive) return;
       if (prefs.coverage) {
         setSettings({ ...DEFAULT_SETTINGS, ...prefs.coverage });
         setHasSavedCoveragePrefs(true);
       }
+      if (prefs.coverageList) setStoredList(prefs.coverageList);
       setPrefsLoaded(true);
     });
     return () => {
@@ -125,7 +126,6 @@ export function Coverage() {
       hostField: settings.hostField || 'host',
     };
     setSettings(next);
-    savePrefs({ coverage: next });
   }, [groups, groupsError, groupsLoading, hasSavedCoveragePrefs, prefsLoaded, settings]);
 
   const expected = useMemo<NormalizedExpected | null>(() => {
@@ -162,27 +162,24 @@ export function Coverage() {
     setRunError(null);
     setRunData(null);
     setMissingPage(0);
-    let nextStoredList = options.storedList;
     try {
       const uploadedBy = data ? (await getCurrentUser())?.email : undefined;
-      const { groups, validationQuery, hostField, chunkCount } = options;
+      const { groups, validationQuery, hostField } = options;
       const result = await runCoverage(
         data,
         groups,
         validationQuery,
         '-' + range.id,
         hostField,
-        chunkCount,
-        (uploadedChunkCount) => {
-          nextStoredList = {
+        () => {
+          const list: CoverageStoredList = {
             fileName: uploadFileName,
             hosts: data?.rows.length ?? 0,
             uploadedAt: Date.now(),
             ...(uploadedBy ? { uploadedBy } : {}),
           };
-          const next = { ...options, chunkCount: uploadedChunkCount, storedList: nextStoredList };
-          setSettings(next);
-          savePrefs({ coverage: next });
+          setStoredList(list);
+          savePrefs({ coverageList: list });
         },
         controller.signal,
       );
@@ -199,8 +196,6 @@ export function Coverage() {
       };
       const next = {
         ...options,
-        chunkCount: result.chunkCount,
-        ...(nextStoredList ? { storedList: nextStoredList } : {}),
         lastRun,
       };
       setSettings(next);
@@ -354,7 +349,7 @@ export function Coverage() {
     { deployed: 0, connected: 0, sending: 0 },
   );
   const canRun =
-    (currentExpected ? currentExpected.rows.length > 0 : settings.chunkCount > 0) &&
+    (currentExpected ? currentExpected.rows.length > 0 : Boolean(storedList)) &&
     settings.groups.length > 0 &&
     (IS_DEMO || settings.validationQuery.trim().length > 0) &&
     !groupsLoading &&
@@ -389,11 +384,9 @@ export function Coverage() {
           </div>
         ) : (
           <div className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>
-            {settings.storedList
-              ? `No file chosen. Run coverage uses the stored list: ${formatCount(settings.storedList.hosts)} hosts from ${settings.storedList.fileName}, uploaded ${new Date(settings.storedList.uploadedAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })}${settings.storedList.uploadedBy ? ` by ${settings.storedList.uploadedBy}` : ''}.`
-              : settings.chunkCount > 0
-                ? `No file chosen. Run coverage uses the stored list (${formatCount(settings.chunkCount)} lookup chunks), uploaded before this version.${settings.lastRun ? ` Last run found ${formatCount(settings.lastRun.expected)} expected hosts.` : ''}`
-                : 'No file chosen and no stored list. Choose a CSV to run coverage.'}
+            {storedList
+              ? `No file chosen. Run coverage uses the stored list: ${formatCount(storedList.hosts)} hosts from ${storedList.fileName}, uploaded ${new Date(storedList.uploadedAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })}${storedList.uploadedBy ? ` by ${storedList.uploadedBy}` : ''}.`
+              : 'No file chosen and no stored list. Choose a CSV to run coverage.'}
           </div>
         )}
         {fileError && <div className="error-banner" style={{ marginTop: 12 }}>{fileError}</div>}

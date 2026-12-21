@@ -7,6 +7,7 @@ import {
   hostKey,
   normalizeExpected,
   parseCsv,
+  storedChunkCount,
   summarize,
   toLookupCsv,
   toMissingCsv,
@@ -162,4 +163,9 @@ test('missing host CSV export round-trips original headers and records while loo
     toMissingCsv([{ host: 'HOST0001', group: 'WS-FLEET-A', category: 'WEB' }]),
     'host,group,category\nHOST0001,WS-FLEET-A,WEB\n',
   );
+});
+
+test('stored chunks are counted from Search lookup names', () => {
+  assert.equal(storedChunkCount(['hosts.csv', 'my_criblvision_coverage_9.csv', 'criblvision_coverage_x.csv']), 0);
+  assert.equal(storedChunkCount(['criblvision_coverage_1.csv', 'hosts.csv', 'criblvision_coverage_2']), 2);
 });

@@ -27,13 +27,12 @@ export interface CoveragePrefs {
   groups: string[];
   validationQuery: string;
   hostField: string;
-  chunkCount: number;
-  storedList?: CoverageStoredList;
   lastRun?: CoverageLastRun;
 }
 
 export interface Prefs {
   coverage?: CoveragePrefs;
+  coverageList?: CoverageStoredList;
   /** Selected worker group ('all' or a group id). */
   group?: string;
   /** Selected time range id (must match a TIME_RANGES id). */
@@ -54,6 +53,8 @@ const LS_KEY = 'cribl-vision-prefs';
 const SAVE_DEBOUNCE_MS = 600;
 
 let cache: Prefs = {};
+/** Changes made here that aren't saved yet. */
+let pending: Partial<Prefs> = {};
 let loadPromise: Promise<Prefs> | null = null;
 
 function sanitize(v: unknown): Prefs {
@@ -73,25 +74,7 @@ function sanitize(v: unknown): Prefs {
       groups: Array.isArray(c.groups) ? c.groups.filter((group): group is string => typeof group === 'string') : [],
       validationQuery: typeof c.validationQuery === 'string' ? c.validationQuery : '',
       hostField: typeof c.hostField === 'string' ? c.hostField : 'host',
-      chunkCount: typeof c.chunkCount === 'number' ? c.chunkCount : 0,
     };
-    if (c.storedList && typeof c.storedList === 'object') {
-      const list = c.storedList as Record<string, unknown>;
-      if (
-        typeof list.fileName === 'string' &&
-        typeof list.hosts === 'number' &&
-        Number.isFinite(list.hosts) &&
-        typeof list.uploadedAt === 'number' &&
-        Number.isFinite(list.uploadedAt)
-      ) {
-        coverage.storedList = {
-          fileName: list.fileName,
-          hosts: list.hosts,
-          uploadedAt: list.uploadedAt,
-          ...(typeof list.uploadedBy === 'string' && list.uploadedBy ? { uploadedBy: list.uploadedBy } : {}),
-        };
-      }
-    }
     if (c.lastRun && typeof c.lastRun === 'object') {
       const run = c.lastRun as Record<string, unknown>;
       if (
@@ -114,45 +97,68 @@ function sanitize(v: unknown): Prefs {
     }
     p.coverage = coverage;
   }
+  if (o.coverageList && typeof o.coverageList === 'object') {
+    const list = o.coverageList as Record<string, unknown>;
+    if (
+      typeof list.fileName === 'string' &&
+      typeof list.hosts === 'number' &&
+      Number.isFinite(list.hosts) &&
+      typeof list.uploadedAt === 'number' &&
+      Number.isFinite(list.uploadedAt)
+    ) {
+      p.coverageList = {
+        fileName: list.fileName,
+        hosts: list.hosts,
+        uploadedAt: list.uploadedAt,
+        ...(typeof list.uploadedBy === 'string' && list.uploadedBy ? { uploadedBy: list.uploadedBy } : {}),
+      };
+    }
+  }
   return p;
+}
+
+/** The saved prefs, or null when they can't be read. */
+async function readPrefs(): Promise<Prefs | null> {
+  try {
+    if (!API_URL) return sanitize(JSON.parse(localStorage.getItem(LS_KEY) ?? '{}'));
+    const res = await limitedFetch(KV_URL, { headers: { accept: 'application/json' } });
+    if (!res.ok) return null;
+    const body: unknown = await res.json();
+    // KV entries may come back either raw or wrapped as { value: ... }.
+    const inner =
+      body && typeof body === 'object' && 'value' in (body as Record<string, unknown>)
+        ? (body as Record<string, unknown>).value
+        : body;
+    return sanitize(inner);
+  } catch {
+    return null;
+  }
+}
+
+/** Read the prefs again, keeping changes not saved yet. Never throws. */
+export async function refreshPrefs(): Promise<Prefs> {
+  const saved = await readPrefs();
+  cache = { ...(saved ?? cache), ...pending };
+  return cache;
 }
 
 /** Load prefs once; concurrent callers share the same promise. Never throws. */
 export function loadPrefs(): Promise<Prefs> {
-  if (!loadPromise) {
-    loadPromise = (async () => {
-      try {
-        if (!API_URL) {
-          cache = sanitize(JSON.parse(localStorage.getItem(LS_KEY) ?? '{}'));
-        } else {
-          const res = await limitedFetch(KV_URL, { headers: { accept: 'application/json' } });
-          if (res.ok) {
-            const body: unknown = await res.json();
-            // KV entries may come back either raw or wrapped as { value: ... }.
-            const inner =
-              body && typeof body === 'object' && 'value' in (body as Record<string, unknown>)
-                ? (body as Record<string, unknown>).value
-                : body;
-            cache = sanitize(inner);
-          }
-        }
-      } catch {
-        cache = {};
-      }
-      return cache;
-    })();
-  }
+  loadPromise ??= refreshPrefs();
   return loadPromise;
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Merge a patch into the prefs and persist it (debounced, best-effort). */
+/** Save changed prefs (debounced, best-effort). */
 export function savePrefs(patch: Partial<Prefs>): void {
   cache = { ...cache, ...patch };
+  pending = { ...pending, ...patch };
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const data = JSON.stringify(cache);
+  saveTimer = setTimeout(async () => {
+    // Everyone who uses the app shares these prefs, so add our changes to the latest saved copy.
+    const data = JSON.stringify(await refreshPrefs());
+    pending = {};
     if (!API_URL) {
       try {
         localStorage.setItem(LS_KEY, data);

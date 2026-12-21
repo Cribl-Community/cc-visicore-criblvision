@@ -4,6 +4,8 @@ import { limitedFetch } from './limiter';
 import {
   buildCoverageQuery,
   chunk,
+  coverageChunkNumber,
+  storedChunkCount,
   summarize,
   toLookupCsv,
   type CoverageSearchRow,
@@ -96,8 +98,7 @@ export async function uploadExpected(rows: ExpectedHost[]): Promise<number> {
   }
 
   const stale = existing
-    .map((item) => ({ id: item.id, match: /^criblvision_coverage_(\d+)(?:\.csv)?$/.exec(item.id) }))
-    .filter((item) => item.match && Number(item.match[1]) > chunks.length)
+    .filter((item) => coverageChunkNumber(item.id) > chunks.length)
     .map((item) => item.id);
   await Promise.all(stale.map((id) => checkedJson('DELETE', LOOKUPS + '/' + encodeURIComponent(id))));
   return chunks.length;
@@ -122,20 +123,25 @@ export async function runCoverage(
   userQuery: string,
   earliest: string,
   hostField: string,
-  storedChunkCount = 0,
-  onUploadComplete?: (chunkCount: number) => void,
+  onUploadComplete?: () => void,
   signal?: AbortSignal,
 ): Promise<CoverageRun> {
   if (expected && expected.rows.length >= MAX_HOST_ROWS) {
     throw new Error('The expected list has ' + MAX_HOST_ROWS.toLocaleString() + ' or more hosts. Split the list so coverage counts stay exact.');
   }
-  const chunkCount = expected ? chunk(expected.rows, CHUNK_ROWS).length : storedChunkCount;
-  if (chunkCount < 1) throw new Error('Upload a CSV with at least one expected host.');
+  const chunkCount = expected
+    ? chunk(expected.rows, CHUNK_ROWS).length
+    : IS_DEMO
+      ? 1
+      : storedChunkCount(((await apiGet<{ items?: LookupItem[] }>(LOOKUPS)).items ?? []).map((item) => item.id));
+  if (chunkCount < 1) {
+    throw new Error(expected ? 'Upload a CSV with at least one expected host.' : 'No stored list. Choose a CSV with at least one host.');
+  }
   const query = IS_DEMO ? '' : buildCoverageQuery(userQuery, hostField, chunkCount);
 
   const uploadPromise = expected
     ? uploadExpected(expected.rows).then((uploadedChunks) => {
-        onUploadComplete?.(uploadedChunks);
+        onUploadComplete?.();
         return uploadedChunks;
       })
     : Promise.resolve(chunkCount);

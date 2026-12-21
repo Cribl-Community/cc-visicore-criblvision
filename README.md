@@ -140,6 +140,7 @@ or stopped Sources and Destinations report no metrics and do not appear in their
 lists. Log Analytics shows worker-group logs, not individual node logs or the
 Leader's own log. Coverage keeps one expected-host list per workspace; each upload
 replaces it for everyone, and the page shows who uploaded the current list and when.
+Everyone who uses the app shares its Coverage settings.
 
 ## Release versions
 

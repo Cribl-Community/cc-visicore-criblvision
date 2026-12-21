@@ -36,7 +36,7 @@ and scheduled-search resources, and the app writes preferences to its app-scoped
 - `GET /version`, `/version/show` — git-backed config commits, for the Commit Audit Log
 - `GET /system/messages` — system notifications (errors / warnings / info)
 - `GET /system/info`, `/system/licenses/usage`, `/system/licenses` — leader vitals, daily usage & quota
-- `GET|PUT /kvstore/vision/prefs` — read/save UI preferences in the app‑scoped KV store
+- `GET|PUT /kvstore/vision/prefs` — read/save UI preferences in the app‑scoped KV store, shared by everyone who uses the app
 
 At most ten calls through the shared API limiter run at once; debounced preference KV writes bypass it. After a `429`,
 new limited calls wait for `Retry-After` (5 seconds by default if missing or invalid, capped at 300 seconds), and the
