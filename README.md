@@ -79,8 +79,8 @@ needed. Alerts are opt-in: nothing is created in your workspace until you enable
   disk, worker processes, and version drift. Its **Coverage** tab checks an uploaded
   expected-host list against the hosts that report, with a breakdown by group, category,
   or both (missing hosts worst first, with live Leader deployed and connected counts
-  per group) and a missing-host list you can filter, page, and download as CSV in the
-  same columns as your upload.
+  per group) and a missing-host list you can filter, page, and download as CSV, in your
+  file's own columns when you choose a file for that run.
 - **Alerts:** Enable ready-made alerts, view scheduled alerts, manage native Cribl
   notifications, and add notification targets.
 - **Notifications:** Filter, search, and open recent system messages and fired

@@ -228,7 +228,7 @@ export function storedChunkCount(lookupIds: string[]): number {
   return lookupIds.reduce((max, id) => Math.max(max, coverageChunkNumber(id)), 0);
 }
 
-export function chunk<T>(rows: T[], size = 40_000): T[][] {
+export function chunk<T>(rows: T[], size: number): T[][] {
   if (!Number.isInteger(size) || size < 1) throw new Error('Chunk size must be a positive integer.');
   const chunks: T[][] = [];
   for (let start = 0; start < rows.length; start += size) chunks.push(rows.slice(start, start + size));

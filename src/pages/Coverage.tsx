@@ -166,16 +166,17 @@ export function Coverage() {
     setRunError(null);
     setRunData(null);
     setMissingPage(0);
+    let listStored = false;
     try {
       const uploadedBy = data ? (await getCurrentUser())?.email : undefined;
-      const { groups, validationQuery, hostField } = options;
       const result = await runCoverage(
         data,
-        groups,
-        validationQuery,
+        options.groups,
+        options.validationQuery,
         '-' + range.id,
-        hostField,
+        options.hostField,
         () => {
+          listStored = true;
           const list: CoverageStoredList = {
             fileName: uploadFileName,
             hosts: data?.rows.length ?? 0,
@@ -200,7 +201,8 @@ export function Coverage() {
       setSettings(next);
       savePrefs({ coverage: next });
     } catch (error) {
-      setRunError(error instanceof Error ? error.message : String(error));
+      const message = error instanceof Error ? error.message : String(error);
+      setRunError(controller.signal.aborted && listStored ? message + ' The uploaded list is stored.' : message);
     } finally {
       if (runAbort.current === controller) runAbort.current = null;
       setBusy(false);
@@ -227,10 +229,9 @@ export function Coverage() {
     group.id.toLowerCase().includes(groupFilter.trim().toLowerCase()),
   );
   const summary = runData?.summary;
-  const currentExpected = expected;
-  const expectedRows = summary?.expectedRows ?? currentExpected?.rows ?? [];
-  const hasGroup = summary?.hasGroup ?? currentExpected?.hasGroup ?? false;
-  const hasCategory = summary?.hasCategory ?? currentExpected?.hasCategory ?? false;
+  const expectedRows = summary?.expectedRows ?? expected?.rows ?? [];
+  const hasGroup = summary?.hasGroup ?? expected?.hasGroup ?? false;
+  const hasCategory = summary?.hasCategory ?? expected?.hasCategory ?? false;
   const splitOptions: { id: BreakdownSplit; label: string }[] = [{ id: 'group', label: 'Group' }];
   if (hasCategory) splitOptions.push({ id: 'category', label: 'Category' });
   if (hasGroup && hasCategory) splitOptions.push({ id: 'group_category', label: 'Group + category' });
@@ -279,7 +280,7 @@ export function Coverage() {
   const groupTotals = runData?.totals ?? { deployed: 0, connected: 0, active: 0 };
   const runRangeId = settings.lastRun?.rangeId ?? range.id;
   const canRun =
-    (currentExpected ? currentExpected.rows.length > 0 : Boolean(storedList)) &&
+    (expected ? expected.rows.length > 0 : Boolean(storedList)) &&
     settings.groups.length > 0 &&
     (IS_DEMO || settings.validationQuery.trim().length > 0) &&
     !groupsLoading &&
@@ -287,7 +288,7 @@ export function Coverage() {
 
   return (
     <>
-      <Card title="Expected host list" note={fileName || 'CSV required'}>
+      <Card title="Expected host list" note={fileName || (storedList ? 'Stored list' : 'CSV required')}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 18 }}>
           <label>
             <span className="control-label">CSV file</span>
@@ -433,7 +434,7 @@ export function Coverage() {
 
       <Card title="Run coverage">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <button className="btn btn-primary" disabled={!canRun} onClick={() => void performRun(currentExpected, settings, fileName)}>
+          <button className="btn btn-primary" disabled={!canRun} onClick={() => void performRun(expected, settings, fileName)}>
             {busy ? 'Running…' : 'Run coverage'}
           </button>
           {busy && (
@@ -595,7 +596,7 @@ export function Coverage() {
               <button
                 className="btn btn-sm"
                 disabled={matchingMissing.length === 0}
-                onClick={() => downloadMissingCsv(matchingMissing, currentExpected?.headers, currentExpected ? fileName : '')}
+                onClick={() => downloadMissingCsv(matchingMissing, expected?.headers, expected ? fileName : '')}
               >
                 Download CSV
               </button>
