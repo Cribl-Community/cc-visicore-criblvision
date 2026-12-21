@@ -248,7 +248,7 @@ export function buildCoverageQuery(userQuery: string, hostField: string, chunkCo
   const head =
     'set max_results_per_search=200000;\n' +
     query +
-    ' | extend h=trim(@"\\s+", tostring(' +
+    '\n| extend h=trim(@"\\s+", tostring(' +
     field +
     ')) | extend host=toupper(iff(h matches regex @"^\\d+(\\.\\d+){3}$", h, extract(@"^([^.]+)", 1, h))) | where isnotempty(host) | summarize rows=count(), spellings=dcount(h) by host | extend f=1, e=0';
   const unions = Array.from({ length: chunkCount }, (_, index) => {

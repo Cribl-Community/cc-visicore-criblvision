@@ -53,6 +53,7 @@ test('coverage query unions one Search lookup per chunk', () => {
   assert.match(query, /lookupFile="criblvision_coverage_1"/);
   assert.match(query, /lookupFile="criblvision_coverage_2"/);
   assert.match(query, /dataset="\$vt_lookups"/);
+  assert.match(buildCoverageQuery('dataset="demo_events" // comment', 'host', 1), /^\| extend h=/m);
 });
 
 test('summary reports found, missing, unexpected, and multi-spelling hosts', () => {
