@@ -20,6 +20,8 @@ export const TIME_RANGES: TimeRange[] = [
 export const DEFAULT_RANGE = TIME_RANGES[0];
 
 export interface AppState {
+  /** False until the saved group and range are restored; pages wait for it. */
+  settingsReady: boolean;
   groups: Group[];
   groupsLoading: boolean;
   /** Selected group id, or 'all' for every worker/edge group. */

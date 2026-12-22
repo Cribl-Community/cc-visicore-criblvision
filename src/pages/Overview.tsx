@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp, useGroupIds } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
@@ -8,6 +8,7 @@ import {
   getTopOutputs,
   getTopRoutes,
   getMessages,
+  type TopItem,
 } from '../api/client';
 import { getIOStatuses } from '../api/health';
 import { getFleetNodes, getNodeCounts } from '../api/nodes';
@@ -17,25 +18,56 @@ import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { HealthDonut } from '../components/charts/HealthDonut';
 import { HostMap, NodeDrawer } from '../components/FleetMap';
 import { summarizeGroups } from '../lib/fleet';
+import { loadOverviewSnapshot, saveOverviewSnapshot, type TopEntry } from '../lib/overviewSnapshot';
 import type { WorkerNode } from '../api/types';
 import { toPoints, sumAlias, countHealth } from '../lib/metrics';
-import { formatBytes, formatCount, formatPct, reductionPct } from '../lib/format';
+import { formatBytes, formatCount, formatDate, formatPct, formatTime, reductionPct, timeAgo } from '../lib/format';
+
+function topEntries(items: TopItem[] | null | undefined): TopEntry[] {
+  return (items ?? []).slice(0, 8).map((s) => ({ id: s.id, value: s.bytes }));
+}
+
+/** Says that saved results are showing and how old they are. The word carries the meaning; the dot color only repeats it. */
+function SavedNotice({ at }: { at: number }) {
+  const now = Date.now();
+  const hours = (now - at) / 3_600_000;
+  const [word, color] =
+    hours < 1 ? ['Recent', 'var(--chart-1)'] : hours < 24 ? ['Older', 'var(--chart-4)'] : ['Old', 'var(--chart-2)'];
+  const time = hours < 24 ? formatTime(at) : `${formatDate(at)}, ${formatTime(at)}`;
+  return (
+    <div className="saved-notice" role="status">
+      <span className="spinner" />
+      <span className="saved-dot" style={{ background: color }} />
+      <span>
+        <strong>{word}</strong> Showing results from {time} ({timeAgo(at, now)}). Updating…
+      </span>
+    </div>
+  );
+}
 
 export function Overview() {
-  const { group, groups, setGroup, range, tick } = useApp();
+  const { group, groups, groupsLoading, setGroup, range, tick } = useApp();
   const navigate = useNavigate();
   const [openNode, setOpenNode] = useState<WorkerNode | null>(null);
   const groupIds = useGroupIds();
   const idKey = groupIds.join(',');
+  const snapshot = useAsync(loadOverviewSnapshot, []);
+  const saved = snapshot.data?.group === group && snapshot.data.rangeId === range.id ? snapshot.data : null;
 
   const tp = useAsync(
-    () => getThroughputSeries(group, range.rangeSeconds, range.bucketSeconds),
+    // Tagged with the selection it was loaded for, so saved results are never labelled with another one.
+    async () => ({ group, rangeId: range.id, rows: await getThroughputSeries(group, range.rangeSeconds, range.bucketSeconds) }),
     [group, range.id, tick],
   );
   const status = useAsync(
-    () => Promise.all([getIOStatuses('input', groupIds), getIOStatuses('output', groupIds)]),
+    // Null until groups are known: an empty answer would look like zero Sources and Destinations.
+    () =>
+      groupIds.length === 0
+        ? Promise.resolve(null)
+        : Promise.all([getIOStatuses('input', groupIds), getIOStatuses('output', groupIds)]),
     [idKey, tick],
   );
+  const statusPending = !status.data && !status.error && (groupsLoading || groupIds.length > 0);
   const topIn = useAsync(() => getTopInputs(group, range.rangeSeconds), [group, range.id, tick]);
   const topOut = useAsync(() => getTopOutputs(group, range.rangeSeconds), [group, range.id, tick]);
   const topRoutes = useAsync(() => getTopRoutes(group, range.rangeSeconds), [group, range.id, tick]);
@@ -44,16 +76,23 @@ export function Overview() {
   const shownGroups = useMemo(() => (group === 'all' ? groups : groups.filter((g) => g.id === group)), [groups, group]);
   const nodeCounts = useAsync(() => getNodeCounts(group), [group, tick]);
   // Tagged with the selection it was loaded for, so one group's nodes are never drawn as another's.
-  const fleetLoad = useAsync(async () => ({ idKey, nodes: await getFleetNodes(shownGroups) }), [idKey, tick]);
-  const fleetNodes = fleetLoad.data?.idKey === idKey ? fleetLoad.data.nodes : null;
+  const fleetKey = shownGroups.map((g) => g.id).join(',');
+  const fleetLoad = useAsync(async () => ({ fleetKey, nodes: await getFleetNodes(shownGroups) }), [fleetKey, tick]);
+  const fleetNodes = fleetLoad.data?.fleetKey === fleetKey ? fleetLoad.data.nodes : null;
   const table = useNodePage(group, tick);
   const messages = useAsync(() => getMessages(), [tick]);
 
-  const rows = tp.data ?? [];
+  // Saved results stand in only while a card's first live load is running. A failed load never falls back to them.
+  const savedFor = (load: { data: unknown; loading: boolean }) => (load.loading && !load.data ? saved : null);
+  const savedStatus = statusPending ? saved : null;
+  const showingSaved = Boolean(savedStatus) || [tp, nodeCounts, topIn, topOut, topRoutes, messages].some(savedFor);
+
+  const rows = tp.data?.rows ?? savedFor(tp)?.rows ?? [];
   const bytesIn = sumAlias(rows, 'bytesIn');
   const bytesOut = sumAlias(rows, 'bytesOut');
   const eventsIn = sumAlias(rows, 'eventsIn');
   const reduction = reductionPct(bytesIn, bytesOut);
+  const nodes = nodeCounts.data ?? savedFor(nodeCounts)?.nodes;
 
   const inputs = useMemo(() => status.data?.[0].items ?? [], [status.data]);
   const outputs = useMemo(() => status.data?.[1].items ?? [], [status.data]);
@@ -62,22 +101,52 @@ export function Overview() {
     () => [...new Set([...(status.data?.[0].failed ?? []), ...(status.data?.[1].failed ?? [])])],
     [status.data],
   );
-  const srcHealth = countHealth(inputs.map((s) => s.status?.health));
-  const dstHealth = countHealth(outputs.map((s) => s.status?.health));
+  const srcHealth = status.data ? countHealth(inputs.map((s) => s.status?.health)) : (savedStatus?.srcHealth ?? countHealth([]));
+  const dstHealth = status.data ? countHealth(outputs.map((s) => s.status?.health)) : (savedStatus?.dstHealth ?? countHealth([]));
 
   const fleet = useMemo(
     () => summarizeGroups(shownGroups, fleetNodes, inputs, outputs, failedGroups),
     [shownGroups, fleetNodes, inputs, outputs, failedGroups],
   );
 
-  const msgList = messages.data ?? [];
-  const errCount = msgList.filter((m) => m.severity === 'error').length;
-  const warnCount = msgList.filter((m) => m.severity === 'warn').length;
+  const errCount = messages.data
+    ? messages.data.filter((m) => m.severity === 'error').length
+    : (savedFor(messages)?.errCount ?? 0);
+  const warnCount = messages.data
+    ? messages.data.filter((m) => m.severity === 'warn').length
+    : (savedFor(messages)?.warnCount ?? 0);
+
+  const topSources = topIn.data ? topEntries(topIn.data) : (savedFor(topIn)?.topSources ?? []);
+  const topDestinations = topOut.data ? topEntries(topOut.data) : (savedFor(topOut)?.topDestinations ?? []);
+  const topRoutesList = topRoutes.data ? topEntries(topRoutes.data) : (savedFor(topRoutes)?.topRoutes ?? []);
+
+  useEffect(() => {
+    const loads = [tp, status, nodeCounts, topIn, topOut, topRoutes, messages];
+    if (loads.some((load) => load.loading || load.error || !load.data) || failedGroups.length > 0) return;
+    if (!tp.data || !nodeCounts.data) return;
+    void saveOverviewSnapshot({
+      at: Date.now(),
+      group: tp.data.group,
+      rangeId: tp.data.rangeId,
+      rows: tp.data.rows,
+      nodes: nodeCounts.data,
+      errCount,
+      warnCount,
+      srcHealth,
+      dstHealth,
+      topSources,
+      topDestinations,
+      topRoutes: topRoutesList,
+    });
+    // Runs when results arrive, not when the selection changes: until then the numbers belong to the old selection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tp.data, status.data, nodeCounts.data, topIn.data, topOut.data, topRoutes.data, messages.data]);
 
   const secs = range.rangeSeconds;
 
   return (
     <>
+      {saved && showingSaved && <SavedNotice at={saved.at} />}
       <div className="grid grid-4">
         <StatTile
           label="Data In"
@@ -109,8 +178,8 @@ export function Overview() {
         <StatTile
           label="Healthy Nodes"
           value={
-            nodeCounts.data
-              ? `${nodeCounts.data.healthy.toLocaleString()}/${nodeCounts.data.total.toLocaleString()}`
+            nodes
+              ? `${nodes.healthy.toLocaleString()}/${nodes.total.toLocaleString()}`
               : '—'
           }
           accent={
@@ -140,7 +209,7 @@ export function Overview() {
           ) : undefined
         }
       >
-        {(status.loading && !status.data) || (fleetLoad.loading && !fleetNodes) ? (
+        {groupsLoading || statusPending || (fleetLoad.loading && !fleetNodes) ? (
           <Loading height={140} />
         ) : !fleetNodes ? (
           <ErrorBanner message={fleetLoad.error ?? 'Could not load nodes'} />
@@ -159,7 +228,7 @@ export function Overview() {
 
       <div className="grid grid-3">
         <Card title="Throughput (bytes in / out)" className="col-span-2" note={range.label}>
-          {tp.loading && !tp.data ? (
+          {tp.loading && !tp.data && !savedFor(tp) ? (
             <Loading />
           ) : tp.error ? (
             <ErrorBanner message={tp.error} />
@@ -177,7 +246,7 @@ export function Overview() {
         </Card>
 
         <Card title="I/O Health">
-          {status.loading && !status.data ? (
+          {statusPending && !savedStatus ? (
             <Loading height={240} />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -200,35 +269,35 @@ export function Overview() {
 
       <div className="grid grid-3">
         <Card title="Top Sources" note="by volume in">
-          {topIn.loading && !topIn.data ? (
+          {topIn.loading && !topIn.data && !savedFor(topIn) ? (
             <Loading />
           ) : (
             <BarList
               color="var(--series-in)"
               formatValue={formatBytes}
-              items={(topIn.data ?? []).slice(0, 8).map((s) => ({ id: s.id, value: s.bytes }))}
+              items={topSources}
             />
           )}
         </Card>
         <Card title="Top Destinations" note="by volume out">
-          {topOut.loading && !topOut.data ? (
+          {topOut.loading && !topOut.data && !savedFor(topOut) ? (
             <Loading />
           ) : (
             <BarList
               color="var(--series-out)"
               formatValue={formatBytes}
-              items={(topOut.data ?? []).slice(0, 8).map((s) => ({ id: s.id, value: s.bytes }))}
+              items={topDestinations}
             />
           )}
         </Card>
         <Card title="Top Routes" note="by volume in">
-          {topRoutes.loading && !topRoutes.data ? (
+          {topRoutes.loading && !topRoutes.data && !savedFor(topRoutes) ? (
             <Loading />
           ) : (
             <BarList
               color="var(--accent)"
               formatValue={formatBytes}
-              items={(topRoutes.data ?? []).slice(0, 8).map((s) => ({ id: s.id, value: s.bytes }))}
+              items={topRoutesList}
             />
           )}
         </Card>
