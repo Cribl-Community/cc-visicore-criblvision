@@ -1,56 +1,14 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getGroups } from '../api/client';
 import { lastLoadFinished, loadsInProgress, startLoad } from '../hooks/useAsync';
 import { loadPrefs, savePrefs } from '../lib/prefs';
 import type { Group } from '../api/types';
-
-export interface TimeRange {
-  id: string;
-  label: string;
-  rangeSeconds: number;
-  bucketSeconds: number;
-}
-
-export const TIME_RANGES: TimeRange[] = [
-  { id: '1h', label: 'Last 1 hour', rangeSeconds: 3600, bucketSeconds: 60 },
-  { id: '6h', label: 'Last 6 hours', rangeSeconds: 21600, bucketSeconds: 300 },
-  { id: '24h', label: 'Last 24 hours', rangeSeconds: 86400, bucketSeconds: 900 },
-  { id: '7d', label: 'Last 7 days', rangeSeconds: 604800, bucketSeconds: 3600 },
-];
-
-// New users start on the shortest range: it's the quickest to load on large
-// deployments. A range the user picked before is restored from their preferences.
-const DEFAULT_RANGE = TIME_RANGES[0];
+import { AppContext, DEFAULT_RANGE, TIME_RANGES, type AppState } from './AppContext';
 
 const REFRESH_MS = 30000;
 // How often to ask "is a refresh due?" Checking every second means the next
 // refresh starts soon after slow loads finish, instead of a full cycle later.
 const REFRESH_CHECK_MS = 1000;
-
-interface AppState {
-  groups: Group[];
-  groupsLoading: boolean;
-  /** Selected group id, or 'all' for every worker/edge group. */
-  group: string;
-  setGroup: (g: string) => void;
-  range: TimeRange;
-  setRangeId: (id: string) => void;
-  /** Increments on each auto-refresh tick or manual refresh; effects depend on it. */
-  tick: number;
-  refresh: () => void;
-  lastRefresh: number;
-}
-
-const Ctx = createContext<AppState | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [groups, setGroups] = useState<Group[]>([]);
@@ -144,17 +102,5 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [groups, groupsLoading, group, range, tick, lastRefresh, refreshNow],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
-}
-
-export function useApp(): AppState {
-  const v = useContext(Ctx);
-  if (!v) throw new Error('useApp must be used within AppProvider');
-  return v;
-}
-
-/** Resolve the selected group into the concrete group ids to query. */
-export function useGroupIds(): string[] {
-  const { group, groups } = useApp();
-  return group === 'all' ? groups.map((g) => g.id) : [group];
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
