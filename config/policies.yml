@@ -1,8 +1,7 @@
 # Product API access declaration for CriblVision.
 # At install time, admins see exactly which platform resources the app will use.
-# All monitoring calls are read-only; the only writes are behind the Alerts page:
-# Notification CRUD (native Cribl notifications) and the scheduled searches the
-# alert catalog creates in Cribl Search.
+# All monitoring calls are read-only. Alerts manages native Cribl notifications
+# and scheduled searches; Coverage writes expected-host Search lookups.
 
 policies:
   # Worker groups / edge fleets inventory
@@ -93,6 +92,12 @@ policies:
     actions: ['POST']
   - object: '/m/:gid/search/jobs/*'
     actions: ['GET']
+
+  # Coverage page — stores expected host rows as Search lookups and reads them in Search.
+  - object: '/m/:gid/system/lookups'
+    actions: ['GET', 'POST', 'PUT']
+  - object: '/m/:gid/system/lookups/*'
+    actions: ['PATCH', 'DELETE']
 
   # Source / Destination drill-in — reads what a group's nodes logged about one
   # Source or Destination (the reason it is unhealthy lives in the node's own log).
