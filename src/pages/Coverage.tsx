@@ -459,13 +459,14 @@ export function Coverage() {
         {!runData && settings.lastRun && (
           <div className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>
             Last run {new Date(settings.lastRun.at).toLocaleString()} over the {rangeText(settings.lastRun.rangeId)} ·
+            {' '}Expected {formatCount(settings.lastRun.expected)} · Deployed {formatCount(settings.lastRun.deployed)}
             {settings.lastRun.online !== undefined && settings.lastRun.sent !== undefined && (
               <>
-                {' '}Online {formatCount(settings.lastRun.online)} · Sent data {formatCount(settings.lastRun.sent)} (
-                {percent(settings.lastRun.sent, settings.lastRun.online)}) ·
+                {' '}· Sent data {formatCount(settings.lastRun.sent)} ({percent(settings.lastRun.sent, settings.lastRun.online)} of online)
+                {' '}· Online {formatCount(settings.lastRun.online)}
               </>
             )}
-            {' '}Expected {formatCount(settings.lastRun.expected)} · Found {formatCount(settings.lastRun.found)}
+            {' '}· Missing {formatCount(settings.lastRun.expected - settings.lastRun.found)}
           </div>
         )}
       </Card>
@@ -473,26 +474,31 @@ export function Coverage() {
       {runData && summary && (
         <>
           <div className="grid grid-3">
+            <StatTile label="Expected" value={formatCount(summary.expected)} accent="var(--accent)" foot="Hosts in the expected list" />
             <StatTile
-              label={`Online in the ${rangeText(runRangeId)}`}
-              value={formatCount(groupTotals.online)}
+              label="Deployed"
+              value={formatCount(groupTotals.deployed)}
               accent="var(--accent)"
-              foot="Nodes in the selected groups that checked in with the Leader, including any that are off now"
+              foot="Nodes in the selected groups, online or not"
             />
             <StatTile
               label={`Sent data in the ${rangeText(runRangeId)}`}
               value={formatCount(summary.distinctHosts)}
               accent="var(--chart-1)"
-              foot="Hosts the search returned"
+              foot={`Hosts the search returned. ${formatCount(summary.found)} are in the expected list.`}
             />
             <StatTile
               label="% of online sending data"
               value={percent(summary.distinctHosts, groupTotals.online)}
-              accent="var(--accent)"
+              accent="var(--chart-1)"
               foot="Sent data ÷ Online"
             />
-            <StatTile label="Expected" value={formatCount(summary.expected)} accent="var(--accent)" foot="Hosts in the expected list" />
-            <StatTile label="Found" value={formatCount(summary.found)} accent="var(--chart-1)" foot="Expected hosts that sent data" />
+            <StatTile
+              label={`Online in the ${rangeText(runRangeId)}`}
+              value={formatCount(groupTotals.online)}
+              accent="var(--accent)"
+              foot={`Nodes in the selected groups that checked in with the Leader. ${formatCount(groupTotals.connected)} are connected now.`}
+            />
             <StatTile
               label="Missing"
               value={formatCount(summary.missingHosts.length)}
@@ -504,8 +510,6 @@ export function Coverage() {
             Online and Sent data are two totals, not matched host by host, so select the same groups that the search covers.
             {' '}A search that reads saved results covers only the time those results cover.
             {' '}Online is too low if a fleet removes disconnected nodes sooner than the time range.
-            {' '}When this ran, the selected groups had {formatCount(groupTotals.deployed)} nodes installed and{' '}
-            {formatCount(groupTotals.connected)} connected ({formatCount(groupTotals.active)} active at last heartbeat).
             {range.id !== runRangeId && ' The time range changed. Run coverage again to update.'}
           </div>
 
@@ -548,11 +552,11 @@ export function Coverage() {
                     <tr>
                       <th className="no-sort">Group</th>
                       <th className="no-sort num">Expected</th>
-                      <th className="no-sort num">Found</th>
-                      <th className="no-sort num">Missing</th>
-                      <th className="no-sort num">% found</th>
                       <th className="no-sort num">Deployed</th>
+                      <th className="no-sort num">Sent data</th>
+                      <th className="no-sort num">% of expected</th>
                       <th className="no-sort num">Connected</th>
+                      <th className="no-sort num">Missing</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -562,10 +566,9 @@ export function Coverage() {
                         <tr key={name}>
                           <td>{labels.get(name) ?? name}</td>
                           <td className="num">{hosts ? formatCount(hosts.expected) : '—'}</td>
-                          <td className="num">{hosts ? formatCount(hosts.found) : '—'}</td>
-                          <td className="num">{hosts ? formatCount(hosts.missing) : '—'}</td>
-                          <td className="num">{hosts ? percent(hosts.found, hosts.expected) : '—'}</td>
                           <td className="num">{leader ? formatCount(leader.deployed) : '—'}</td>
+                          <td className="num">{hosts ? formatCount(hosts.found) : '—'}</td>
+                          <td className="num">{hosts ? percent(hosts.found, hosts.expected) : '—'}</td>
                           <td className="num">
                             {leader ? (
                               <>
@@ -576,6 +579,7 @@ export function Coverage() {
                               '—'
                             )}
                           </td>
+                          <td className="num">{hosts ? formatCount(hosts.missing) : '—'}</td>
                         </tr>
                       );
                     })}
@@ -588,9 +592,9 @@ export function Coverage() {
                       {activeSplit === 'group_category' && <th className="no-sort">Group</th>}
                       <th className="no-sort">Category</th>
                       <th className="no-sort num">Expected</th>
-                      <th className="no-sort num">Found</th>
+                      <th className="no-sort num">Sent data</th>
+                      <th className="no-sort num">% of expected</th>
                       <th className="no-sort num">Missing</th>
-                      <th className="no-sort num">% found</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -600,8 +604,8 @@ export function Coverage() {
                         <td>{row.category}</td>
                         <td className="num">{formatCount(row.expected)}</td>
                         <td className="num">{formatCount(row.found)}</td>
-                        <td className="num">{formatCount(row.missing)}</td>
                         <td className="num">{percent(row.found, row.expected)}</td>
+                        <td className="num">{formatCount(row.missing)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -666,7 +670,7 @@ export function Coverage() {
             )}
           </Card>
 
-          <Card title="Found but not expected" note={formatCount(summary.unexpectedCount) + ' hosts'}>
+          <Card title="Sent data but not expected" note={formatCount(summary.unexpectedCount) + ' hosts'}>
             <div className="mono" style={{ overflowWrap: 'anywhere' }}>
               {summary.unexpectedHosts.map((host) => host.host).join(', ') || 'No unexpected hosts.'}
             </div>
