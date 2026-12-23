@@ -336,6 +336,10 @@ export function summarize(searchRows: CoverageSearchRow[], expected: NormalizedE
     current.spellings = Math.max(current.spellings, numberValue(row.spellings));
     found.set(host, current);
   }
+  // Cribl Search returns only part of the stored list when the search matches nothing, so its counts can't be used.
+  if (found.size === 0) {
+    throw new Error('The search found no hosts. Check the search, the host field and the time range, then run again.');
+  }
 
   const missingHosts = expected.rows.filter((row) => !found.has(row.host));
   const unexpectedHosts = Array.from(found.entries())

@@ -169,3 +169,8 @@ test('stored chunks are counted from Search lookup names', () => {
   assert.equal(storedChunkCount(['hosts.csv', 'my_criblvision_coverage_9.csv', 'criblvision_coverage_x.csv']), 0);
   assert.equal(storedChunkCount(['criblvision_coverage_1.csv', 'hosts.csv', 'criblvision_coverage_2']), 2);
 });
+
+test('a search that finds no hosts is an error, not zero coverage', () => {
+  // With no hosts found, Cribl Search returns only part of the stored list.
+  assert.throws(() => summarize([{ host: 'HOST0001', f: 0, e: 1, rows: 0, spellings: 0 }], null), /found no hosts/);
+});
