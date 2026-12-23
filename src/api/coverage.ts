@@ -133,6 +133,7 @@ export async function runCoverage(
   hostField: string,
   onUploadComplete?: () => void,
   signal?: AbortSignal,
+  onGroupCounted?: (counts: GroupCounts) => void,
 ): Promise<CoverageRun> {
   if (expected && expected.rows.length >= MAX_HOST_ROWS) {
     throw new Error('The expected list has ' + MAX_HOST_ROWS.toLocaleString() + ' or more hosts. Split the list so coverage counts stay exact.');
@@ -152,7 +153,11 @@ export async function runCoverage(
   const [uploadedChunks, groupPairs] = await Promise.all([
     uploadPromise,
     Promise.all(
-      groupIds.map(async (group) => [group, await countGroup(group, onlineSince)] as const),
+      groupIds.map(async (group) => {
+        const counts = await countGroup(group, onlineSince);
+        onGroupCounted?.(counts);
+        return [group, counts] as const;
+      }),
     ),
   ]);
   if (signal?.aborted) throw new Error('Coverage run cancelled.');

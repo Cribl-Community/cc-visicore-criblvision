@@ -4,6 +4,7 @@ import type { Group } from '../api/types';
 import { getCoverageGroups, runCoverage, type CoverageRun } from '../api/coverage';
 import { getCurrentUser, IS_DEMO } from '../api/client';
 import { demoCoverageCsvText } from '../api/demo/coverage';
+import { CoverageProgress, type CoverageProgressState } from '../components/CoverageProgress';
 import { Card, Pager, StatTile } from '../components/ui';
 import {
   breakdown,
@@ -70,7 +71,8 @@ export function Coverage() {
   const [fileError, setFileError] = useState<string | null>(null);
   const [runData, setRunData] = useState<CoverageRun | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<CoverageProgressState | null>(null);
+  const busy = progress !== null;
   const [groupFilter, setGroupFilter] = useState('');
   const [missingFilter, setMissingFilter] = useState('');
   const [missingPage, setMissingPage] = useState(0);
@@ -165,7 +167,7 @@ export function Coverage() {
   const performRun = useCallback(async (data: NormalizedExpected | null, options: CoveragePrefs, uploadFileName = '') => {
     const controller = new AbortController();
     runAbort.current = controller;
-    setBusy(true);
+    setProgress({ uploading: data?.rows.length ?? null, listSaved: false, groups: options.groups.length, counted: [] });
     setRunError(null);
     setRunData(null);
     setMissingPage(0);
@@ -183,6 +185,7 @@ export function Coverage() {
         options.hostField,
         () => {
           listStored = true;
+          setProgress((p) => p && { ...p, listSaved: true });
           const list: CoverageStoredList = {
             fileName: uploadFileName,
             hosts: data?.rows.length ?? 0,
@@ -193,6 +196,7 @@ export function Coverage() {
           savePrefs({ coverageList: list });
         },
         controller.signal,
+        (counts) => setProgress((p) => p && { ...p, counted: [...p.counted, counts] }),
       );
       if (controller.signal.aborted) return;
       setRunData(result);
@@ -212,7 +216,7 @@ export function Coverage() {
       setRunError(controller.signal.aborted && listStored ? message + ' The uploaded list is stored.' : message);
     } finally {
       if (runAbort.current === controller) runAbort.current = null;
-      setBusy(false);
+      setProgress(null);
     }
   }, [range.id, range.rangeSeconds]);
 
@@ -295,6 +299,7 @@ export function Coverage() {
 
   return (
     <>
+      {progress && <CoverageProgress progress={progress} onCancel={() => runAbort.current?.abort()} />}
       <Card title="Expected host list" note={fileName || (storedList ? 'Stored list' : 'CSV required')}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 18 }}>
           <label>
@@ -442,13 +447,8 @@ export function Coverage() {
       <Card title="Run coverage">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <button className="btn btn-primary" disabled={!canRun} onClick={() => void performRun(expected, settings, fileName)}>
-            {busy ? 'Running…' : 'Run coverage'}
+            Run coverage
           </button>
-          {busy && (
-            <button className="btn" onClick={() => runAbort.current?.abort()}>
-              Cancel
-            </button>
-          )}
           {expected && expected.rows.length === 0 && (
             <span className="muted">Choose a CSV with at least one non-empty host.</span>
           )}
