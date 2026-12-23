@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 
 // How many data loads are running right now, app-wide. Auto-refresh waits for
 // this to reach zero, so a slow leader never gets a new round of requests
@@ -37,13 +37,19 @@ export interface AsyncState<T> {
   error: string | null;
 }
 
+/** Plain values only, so that two lists of them can be compared as text. */
+type LoadDep = string | number | boolean | null | undefined;
+
 /**
  * Runs an async loader and tracks loading/error state. Re-runs whenever any
  * value in `deps` changes (e.g. selected group, time range, or refresh tick).
  * Keeps prior data visible while refetching so the UI doesn't flash empty.
  */
-export function useAsync<T>(loader: () => Promise<T>, deps: unknown[]): AsyncState<T> {
+export function useAsync<T>(loader: () => Promise<T>, deps: LoadDep[]): AsyncState<T> {
   const [state, setState] = useState<AsyncState<T>>({ data: null, loading: true, error: null });
+
+  const load = useEffectEvent(loader);
+  const depsKey = JSON.stringify(deps);
 
   useEffect(() => {
     let alive = true;
@@ -52,7 +58,7 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[]): AsyncSta
     // Calling the loader inside the chain means even an error it throws before
     // returning a promise reaches .catch, and finishLoad still runs.
     Promise.resolve()
-      .then(loader)
+      .then(() => load())
       .then((data) => {
         if (alive) setState({ data, loading: false, error: null });
       })
@@ -70,8 +76,7 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[]): AsyncSta
       // Nobody will see this result now, so it shouldn't hold back auto-refresh.
       finishLoad();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [depsKey]);
 
   return state;
 }
