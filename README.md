@@ -168,6 +168,13 @@ VisiCore Tech - <CriblPacks@VisiCoreTech.com>
 
 Built by Andrew Hendrix and Jacob Evans.
 
+## More VisiCore [apps](https://marketplace.cribl.io/apps?query=VisiCore) and [packs](https://marketplace.cribl.io/?query=VisiCore)
+
+- [Search Credit Usage](https://github.com/Cribl-Community/cc-visicore-search-credit-usage): see the credits and CPU time each Cribl Search job uses.
+- [Lake Credit Usage](https://github.com/Cribl-Community/cc-visicore-lake-credit-usage): track estimated Cribl Lake credits for each dataset.
+- [Deployment Timeline](https://github.com/Cribl-Community/cc-visicore-deploy-timeline): see commits and deploys across every Worker Group and Fleet.
+- [Lookup Sync](https://github.com/Cribl-Community/cc-visicore-lookup-sync): copy lookup files from Cribl Search to Worker Groups and Fleets.
+
 ## Support
 
 ### Community Built
