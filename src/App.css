@@ -314,6 +314,9 @@ a {
   display: grid;
   gap: 16px;
 }
+.grid-6 {
+  grid-template-columns: repeat(6, 1fr);
+}
 .grid-4 {
   grid-template-columns: repeat(4, 1fr);
 }
@@ -1085,6 +1088,16 @@ button.multi-option {
   word-break: break-word;
 }
 
+@media (max-width: 1279px) {
+  .grid-6 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 1000px) {
+  .grid-6 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
 @media (max-width: 1180px) {
   .grid-4 {
     grid-template-columns: repeat(2, 1fr);
@@ -1108,6 +1121,7 @@ button.multi-option {
   .nav-foot {
     display: none;
   }
+  .grid-6,
   .grid-4,
   .grid-3,
   .grid-2 {

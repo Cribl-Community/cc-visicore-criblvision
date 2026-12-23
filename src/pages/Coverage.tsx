@@ -473,7 +473,7 @@ export function Coverage() {
 
       {runData && summary && (
         <>
-          <div className="grid grid-3">
+          <div className="grid grid-6">
             <StatTile label="Expected" value={formatCount(summary.expected)} accent="var(--accent)" foot="Hosts in the expected list" />
             <StatTile
               label="Deployed"
