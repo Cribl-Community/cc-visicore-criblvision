@@ -4,7 +4,20 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      npm:
+        patterns: ["*"]
+    ignore:
+      # Cribl runs Node 22, so its types must not move to a newer major version.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # A major TypeScript version needs its own review.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]
