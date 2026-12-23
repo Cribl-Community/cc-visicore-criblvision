@@ -17,7 +17,6 @@ test('host keys normalize short names and preserve IPv4 addresses', () => {
   assert.equal(hostKey('ws01.corp.example.com'), 'WS01');
   assert.equal(hostKey('  ws01 '), 'WS01');
   assert.equal(hostKey('10.1.2.3'), '10.1.2.3');
-  assert.equal(hostKey('Ws01'), 'WS01');
 });
 
 test('CSV parsing handles a BOM, mixed-case headers, and quoted commas', () => {
@@ -40,10 +39,13 @@ test('duplicate host keys keep the first row and flag conflicting group or categ
   assert.deepEqual(expected.duplicateConflicts, ['WS01']);
 });
 
-test('normalization counts rows with an empty host', () => {
-  const expected = normalizeExpected(parseCsv('host,group,category\n,WS-FLEET-A,WEB\nWS01,WS-FLEET-A,WEB'));
+test('group and category columns are optional, and rows without a host are counted', () => {
+  const expected = normalizeExpected(parseCsv('host,note\n,no host\nWS01,ok'));
   assert.equal(expected.sourceRows, 2);
   assert.equal(expected.emptyHostRows, 1);
+  assert.equal(expected.hasGroup, false);
+  assert.equal(expected.hasCategory, false);
+  assert.equal(toLookupCsv(expected.rows), 'host,group,category\nWS01,,\n');
 });
 
 test('chunk splits 85,000 rows into three chunks', () => {
@@ -96,44 +98,22 @@ test('summary rebuilds the expected list from stored lookup rows', () => {
   assert.equal(result.found, 1);
   assert.equal(result.missingHosts[0].host, 'B');
   assert.equal(result.unexpectedCount, 1);
-  assert.deepEqual(breakdown(result.expectedRows, result.foundHosts, 'category'), [
-    { category: 'X', expected: 2, found: 1, missing: 1 },
-  ]);
 });
 
-test('breakdown counts expected, found, and missing hosts per group, sorted worst first', () => {
-  const expected = normalizeExpected(
-    parseCsv('host,group\nH1,GROUP-A\nH2,GROUP-A\nH3,GROUP-B\nH4,GROUP-B\nH5,GROUP-B'),
-    ['GROUP-A', 'GROUP-B'],
+test('breakdown splits by group, category or both, with the most missing first', () => {
+  const { rows } = normalizeExpected(
+    parseCsv('host,group,category\nH1,GROUP-A,WEB\nH2,GROUP-A,API\nH3,GROUP-B,WEB\nH4,GROUP-B,WEB\nH5,GROUP-B,API'),
   );
-  const result = summarize(
-    [
-      { host: 'H1', f: 1, rows: 1, spellings: 1 },
-      { host: 'H3', f: 1, rows: 1, spellings: 1 },
-    ],
-    expected,
-  );
-  assert.deepEqual(breakdown(result.expectedRows, result.foundHosts, 'group'), [
+  const found = new Set(['H1', 'H3']);
+  assert.deepEqual(breakdown(rows, found, 'group'), [
     { group: 'GROUP-B', expected: 3, found: 1, missing: 2 },
     { group: 'GROUP-A', expected: 2, found: 1, missing: 1 },
   ]);
-});
-
-test('breakdown splits by group and category, sorted worst first', () => {
-  const expected = normalizeExpected(
-    parseCsv(
-      'host,group,category\nH1,GROUP-A,WEB\nH2,GROUP-A,API\nH3,GROUP-B,WEB\nH4,GROUP-B,WEB\nH5,GROUP-B,API',
-    ),
-    ['GROUP-A', 'GROUP-B'],
-  );
-  const result = summarize(
-    [
-      { host: 'H1', f: 1, rows: 1, spellings: 1 },
-      { host: 'H3', f: 1, rows: 1, spellings: 1 },
-    ],
-    expected,
-  );
-  assert.deepEqual(breakdown(result.expectedRows, result.foundHosts, 'group_category'), [
+  assert.deepEqual(breakdown(rows, found, 'category'), [
+    { category: 'API', expected: 2, found: 0, missing: 2 },
+    { category: 'WEB', expected: 3, found: 2, missing: 1 },
+  ]);
+  assert.deepEqual(breakdown(rows, found, 'group_category'), [
     { group: 'GROUP-A', category: 'API', expected: 1, found: 0, missing: 1 },
     { group: 'GROUP-B', category: 'API', expected: 1, found: 0, missing: 1 },
     { group: 'GROUP-B', category: 'WEB', expected: 2, found: 1, missing: 1 },
