@@ -37,8 +37,9 @@ and scheduled-search resources, and the app writes preferences to its app-scoped
 - `GET /system/messages` — system notifications (errors / warnings / info)
 - `GET /system/info`, `/system/licenses/usage`, `/system/licenses` — leader vitals, daily usage & quota
 - `GET|PUT /kvstore/vision/prefs` — read/save UI preferences in the app‑scoped KV store, shared by everyone who uses the app
+- `GET|PUT /kvstore/vision/overview` — the last Overview results, shared by everyone who can see the same groups and shown while live data loads
 
-At most ten calls through the shared API limiter run at once; debounced preference KV writes bypass it. After a `429`,
+At most ten calls through the shared API limiter run at once; debounced preference writes and Overview snapshot calls bypass it. After a `429`,
 new limited calls wait for `Retry-After` (5 seconds by default if missing or invalid, capped at 300 seconds), and the
 failed call retries up to three times.
 
@@ -78,7 +79,7 @@ src/
   api/demo/   demo data per topic (series, flows, alerts, jobs, logs, commits, health, coverage)
   state/      AppContext.ts (group / range / refresh), AppProvider.tsx (loads and saves them)
   hooks/      useAsync.ts (polling fetch), useNodePage.ts (paged node tables)
-  lib/        format.ts, metrics.ts, routeHealth.ts, prefs.ts, alertCatalog.ts, fleet.ts,
+  lib/        format.ts, metrics.ts, routeHealth.ts, prefs.ts, overviewSnapshot.ts, alertCatalog.ts, fleet.ts,
               coverage.ts, coverage.test.ts, targetTest.ts, webhookTargets.ts
   components/ Layout, ui primitives, icons, FleetMap (host map, per-group health, node panel),
               NodeHealthBar, NodePicker, charts/ (TimeSeriesChart, HealthDonut, Sparkline)

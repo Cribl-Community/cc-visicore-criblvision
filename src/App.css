@@ -649,6 +649,19 @@ table.data tbody tr:last-child td {
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }
+.saved-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+.saved-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
 @keyframes spin {
   to {
     transform: rotate(360deg);

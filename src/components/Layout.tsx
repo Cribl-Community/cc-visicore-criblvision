@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useApp, TIME_RANGES } from '../state/AppContext';
 import { IS_DEMO } from '../api/client';
 import { timeAgo } from '../lib/format';
+import { Loading } from './ui';
 import logoUrl from '../assets/logo.png';
 import {
   IconOverview,
@@ -88,7 +89,7 @@ function BrandMark() {
 }
 
 export function Layout() {
-  const { groups, group, setGroup, range, setRangeId, refresh, lastRefresh, tick } = useApp();
+  const { settingsReady, groups, group, setGroup, range, setRangeId, refresh, lastRefresh, tick } = useApp();
   const loc = useLocation();
   const active = NAV.flatMap((n) => [n, ...(n.sub ?? [])]).find((n) => n.to === loc.pathname) ?? NAV[0];
   const now = Date.now();
@@ -174,7 +175,7 @@ export function Layout() {
         </header>
 
         <div className="content">
-          <Outlet />
+          {settingsReady ? <Outlet /> : <Loading />}
         </div>
       </main>
     </div>

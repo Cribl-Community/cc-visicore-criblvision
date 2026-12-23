@@ -50,7 +50,8 @@ needed. Alerts are opt-in: nothing is created in your workspace until you enable
 ## What you get
 
 - **Overview:** See traffic in and out, data reduction, node health, a fleet map,
-  and top Sources, Destinations, and Routes.
+  and top Sources, Destinations, and Routes. It opens with the last saved results
+  and updates them as live data arrives.
 - **Throughput:** Compare byte and event rates, dropped events, and volume or
   reduction across worker groups.
 - **Data WP Introspection:** Compare input and output by Source, Worker
