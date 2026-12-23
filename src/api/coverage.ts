@@ -28,6 +28,8 @@ export interface GroupCounts {
   deployed: number;
   connected: number;
   active: number;
+  /** Nodes whose last heartbeat falls in the run's time range, connected now or not. */
+  online: number;
 }
 
 export interface CoverageRun {
@@ -108,17 +110,18 @@ async function storedChunks(): Promise<number> {
   return storedChunkCount(items.map((item) => item.id));
 }
 
-export async function countGroup(group: string): Promise<GroupCounts> {
-  if (IS_DEMO) return demoCoverageCounts[group] ?? { deployed: 0, connected: 0, active: 0 };
+export async function countGroup(group: string, onlineSince: number): Promise<GroupCounts> {
+  if (IS_DEMO) return demoCoverageCounts[group] ?? { deployed: 0, connected: 0, active: 0, online: 0 };
 
   const literal = JSON.stringify(group);
   const base = 'group===' + literal;
-  const [deployed, connected, active] = await Promise.all([
+  const [deployed, connected, active, online] = await Promise.all([
     fetchNodeCount(base),
     fetchNodeCount(base + ' && !disconnected'),
     fetchNodeCount(base + " && !disconnected && lastMetrics && lastMetrics['total.out_events']>0"),
+    fetchNodeCount(base + ' && lastMsgTime>=' + onlineSince),
   ]);
-  return { deployed, connected, active };
+  return { deployed, connected, active, online };
 }
 
 export async function runCoverage(
@@ -126,6 +129,7 @@ export async function runCoverage(
   groupIds: string[],
   userQuery: string,
   earliest: string,
+  onlineSince: number,
   hostField: string,
   onUploadComplete?: () => void,
   signal?: AbortSignal,
@@ -148,7 +152,7 @@ export async function runCoverage(
   const [uploadedChunks, groupPairs] = await Promise.all([
     uploadPromise,
     Promise.all(
-      groupIds.map(async (group) => [group, await countGroup(group)] as const),
+      groupIds.map(async (group) => [group, await countGroup(group, onlineSince)] as const),
     ),
   ]);
   if (signal?.aborted) throw new Error('Coverage run cancelled.');
@@ -170,8 +174,9 @@ export async function runCoverage(
       deployed: acc.deployed + counts.deployed,
       connected: acc.connected + counts.connected,
       active: acc.active + counts.active,
+      online: acc.online + counts.online,
     }),
-    { deployed: 0, connected: 0, active: 0 },
+    { deployed: 0, connected: 0, active: 0, online: 0 },
   );
   return { groupCounts: Object.fromEntries(groupPairs), totals, summary };
 }

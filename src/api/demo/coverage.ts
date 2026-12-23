@@ -13,9 +13,9 @@ export const demoCoverageGroups: Group[] = [
   { id: 'WS-FLEET-B', type: 'edge', isFleet: true, workerCount: 16 },
 ];
 
-export const demoCoverageCounts: Record<string, { deployed: number; connected: number; active: number }> = {
-  'WS-FLEET-A': { deployed: 20, connected: 18, active: 15 },
-  'WS-FLEET-B': { deployed: 16, connected: 14, active: 11 },
+export const demoCoverageCounts: Record<string, { deployed: number; connected: number; active: number; online: number }> = {
+  'WS-FLEET-A': { deployed: 20, connected: 18, active: 15, online: 19 },
+  'WS-FLEET-B': { deployed: 16, connected: 14, active: 11, online: 15 },
 };
 
 export const demoCoverageRows: Record<string, unknown>[] = [

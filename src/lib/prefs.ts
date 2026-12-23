@@ -15,6 +15,8 @@ export interface CoverageLastRun {
   deployed: number;
   connected: number;
   active: number;
+  online?: number;
+  sent?: number;
 }
 
 export interface CoverageStoredList {
@@ -95,6 +97,7 @@ function sanitize(v: unknown): Prefs {
           deployed: run.deployed,
           connected: run.connected,
           active: run.active,
+          ...(typeof run.online === 'number' && typeof run.sent === 'number' ? { online: run.online, sent: run.sent } : {}),
         };
       }
     }
