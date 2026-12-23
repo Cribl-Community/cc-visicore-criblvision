@@ -1171,7 +1171,7 @@ export async function runSearch(
       void limitedFetch(`${API_URL}${SEARCH_JOBS}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ query: `.cancel query ${jobId}`, earliest: '-1m', latest: 'now' }),
+        body: JSON.stringify({ query: `.cancel query "${jobId}"`, earliest: '-1m', latest: 'now' }),
       }).catch(() => {});
     }
     throw new Error('Search cancelled.');
