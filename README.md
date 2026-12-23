@@ -81,7 +81,8 @@ needed. Alerts are opt-in: nothing is created in your workspace until you enable
   expected-host list against the hosts that report, with a breakdown by group, category,
   or both (missing hosts worst first, with live Leader deployed and connected counts
   per group) and a missing-host list you can filter, page, and download as CSV, in your
-  file's own columns when you choose a file for that run.
+  file's own columns when you choose a file for that run. It also compares how many nodes
+  were online in the time range with how many hosts sent data.
 - **Alerts:** Enable ready-made alerts, view scheduled alerts, manage native Cribl
   notifications, and add notification targets.
 - **Notifications:** Filter, search, and open recent system messages and fired
