@@ -8,11 +8,8 @@ updates:
       npm:
         patterns: ["*"]
     ignore:
-      # Cribl runs Node 22, so its types must not move to a newer major version.
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
-      # A major TypeScript version needs its own review.
-      - dependency-name: "typescript"
+      # Major versions can break the app or leave Cribl's Node 22, so upgrade those by hand.
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
