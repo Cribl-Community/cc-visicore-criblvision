@@ -467,29 +467,42 @@ export function Coverage() {
       {runData && summary && (
         <>
           <div className="grid grid-3">
-            <StatTile label="Expected" value={formatCount(summary.expected)} accent="var(--accent)" />
-            <StatTile label="Found" value={formatCount(summary.found)} accent="var(--chart-1)" />
-            <StatTile label="Missing" value={formatCount(summary.missingHosts.length)} accent="var(--chart-2)" />
-            <StatTile label="% found" value={percent(summary.found, summary.expected)} accent="var(--accent)" />
-            <StatTile label="Deployed" value={formatCount(groupTotals.deployed)} accent="var(--accent)" />
+            <StatTile label="Expected" value={formatCount(summary.expected)} accent="var(--accent)" foot="Hosts in the expected list" />
+            <StatTile label="Found" value={formatCount(summary.found)} accent="var(--chart-1)" foot="Expected hosts the search returned" />
+            <StatTile
+              label="Missing"
+              value={formatCount(summary.missingHosts.length)}
+              accent="var(--chart-2)"
+              foot="Expected hosts the search did not return. They can be installed but off or idle."
+            />
+            <StatTile label="% found" value={percent(summary.found, summary.expected)} accent="var(--accent)" foot="Found ÷ Expected" />
+            <StatTile
+              label="Deployed"
+              value={formatCount(groupTotals.deployed)}
+              accent="var(--accent)"
+              foot={`Nodes in the selected groups, online or not. ${percent(groupTotals.deployed, summary.expected)} of the Expected count.`}
+            />
             <StatTile
               label="Connected"
               value={formatCount(groupTotals.connected)}
               accent="var(--chart-1)"
-              foot={formatCount(groupTotals.active) + ' active at last heartbeat'}
+              foot={`Deployed nodes online when this ran: ${percent(groupTotals.connected, groupTotals.deployed)} of Deployed. ${formatCount(groupTotals.active)} sent events in their last heartbeat.`}
             />
           </div>
           <div className="muted" style={{ fontSize: 12.5 }}>
-            Found: hosts in the search over the {rangeText(runRangeId)}.
-            {' '}Deployed and Connected: live Leader counts for the {settings.groups.length} selected{' '}
-            {settings.groups.length === 1 ? 'group' : 'groups'} when this ran.
-            {' '}Active: the last heartbeat reported events out.
+            The search ran over the {rangeText(runRangeId)}. If it reads saved results, it covers only the time those results cover.
+            {' '}Deployed and Connected are Leader counts for the {settings.groups.length} selected{' '}
+            {settings.groups.length === 1 ? 'group' : 'groups'}. They are not matched to the list host by host.
             {range.id !== runRangeId && ' The time range changed. Run coverage again to update.'}
           </div>
 
           <Card title="Search results" note={formatCount(summary.searchRows) + ' rows → ' + formatCount(summary.distinctHosts) + ' distinct hosts'}>
+            <div className="muted" style={{ fontSize: 12.5 }}>
+              The search returned {formatCount(summary.distinctHosts)} hosts: {formatCount(summary.found)} are in the expected list and{' '}
+              {formatCount(summary.unexpectedCount)} are not.
+            </div>
             {summary.multiSpellingCount > 0 && (
-              <div className="muted" style={{ fontSize: 12.5 }}>
+              <div className="muted" style={{ marginTop: 8, fontSize: 12.5 }}>
                 {formatCount(summary.multiSpellingCount)} hosts have multiple raw spellings
                 <div className="mono" style={{ marginTop: 5, overflowWrap: 'anywhere' }}>
                   {summary.multiSpellings.join(', ')}
