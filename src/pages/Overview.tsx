@@ -52,7 +52,15 @@ export function Overview() {
   const groupIds = useGroupIds();
   const idKey = groupIds.join(',');
   const snapshot = useAsync(loadOverviewSnapshot, []);
-  const saved = snapshot.data?.group === group && snapshot.data.rangeId === range.id ? snapshot.data : null;
+  // Empty until the group list loads, so saved results wait for it.
+  const visibleGroups = groups.map((g) => g.id).sort().join(',');
+  const saved =
+    visibleGroups &&
+    snapshot.data?.visibleGroups === visibleGroups &&
+    snapshot.data.group === group &&
+    snapshot.data.rangeId === range.id
+      ? snapshot.data
+      : null;
 
   const tp = useAsync(
     // Tagged with the selection it was loaded for, so saved results are never labelled with another one.
@@ -123,9 +131,10 @@ export function Overview() {
   useEffect(() => {
     const loads = [tp, status, nodeCounts, topIn, topOut, topRoutes, messages];
     if (loads.some((load) => load.loading || load.error || !load.data) || failedGroups.length > 0) return;
-    if (!tp.data || !nodeCounts.data) return;
+    if (!tp.data || !nodeCounts.data || !visibleGroups) return;
     void saveOverviewSnapshot({
       at: Date.now(),
+      visibleGroups,
       group: tp.data.group,
       rangeId: tp.data.rangeId,
       rows: tp.data.rows,
@@ -140,7 +149,7 @@ export function Overview() {
     });
     // Runs when results arrive, not when the selection changes: until then the numbers belong to the old selection.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tp.data, status.data, nodeCounts.data, topIn.data, topOut.data, topRoutes.data, messages.data]);
+  }, [tp.data, status.data, nodeCounts.data, topIn.data, topOut.data, topRoutes.data, messages.data, visibleGroups]);
 
   const secs = range.rangeSeconds;
 
