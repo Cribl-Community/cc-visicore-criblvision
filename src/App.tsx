@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { AppProvider } from './state/AppContext';
+import { AppProvider } from './state/AppProvider';
 import { Layout } from './components/Layout';
 import { Overview } from './pages/Overview';
 import { Throughput } from './pages/Throughput';

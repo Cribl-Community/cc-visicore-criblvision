@@ -76,7 +76,7 @@ src/
   api/        client.ts (live + fixture data layer), health.ts (Source / Destination health),
               nodes.ts (node counts and pages), coverage.ts, limiter.ts (call limit + 429 back-off), types.ts
   api/demo/   demo data per topic (series, flows, alerts, jobs, logs, commits, health, coverage)
-  state/      AppContext.tsx (group / range / refresh)
+  state/      AppContext.ts (group / range / refresh), AppProvider.tsx (loads and saves them)
   hooks/      useAsync.ts (polling fetch), useNodePage.ts (paged node tables)
   lib/        format.ts, metrics.ts, routeHealth.ts, prefs.ts, alertCatalog.ts, fleet.ts,
               coverage.ts, coverage.test.ts, targetTest.ts, webhookTargets.ts
