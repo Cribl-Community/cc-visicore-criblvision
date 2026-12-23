@@ -79,6 +79,9 @@ export function CoverageProgress({ progress, onCancel }: { progress: CoveragePro
           >
             {cancelling ? 'Cancelling…' : 'Cancel'}
           </button>
+          {cancelling && uploading !== null && !listSaved && (
+            <div className="muted" style={{ fontSize: 12, paddingTop: 6 }}>Finishing the list save first, so the stored list stays complete.</div>
+          )}
         </div>
       </div>
     </div>

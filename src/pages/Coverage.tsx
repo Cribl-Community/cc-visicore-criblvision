@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Group } from '../api/types';
-import { getCoverageGroups, runCoverage, type CoverageRun } from '../api/coverage';
+import { getCoverageGroups, runCoverage, untilCancelled, type CoverageRun } from '../api/coverage';
 import { getCurrentUser, IS_DEMO } from '../api/client';
 import { demoCoverageCsvText } from '../api/demo/coverage';
 import { CoverageProgress, type CoverageProgressState } from '../components/CoverageProgress';
@@ -173,9 +173,8 @@ export function Coverage() {
     setMissingPage(0);
     let listStored = false;
     try {
-      const user = data ? await getCurrentUser() : null;
+      const user = data ? await untilCancelled(getCurrentUser(), controller.signal) : null;
       const uploadedBy = user?.email ?? user?.username;
-      if (controller.signal.aborted) throw new Error('Coverage run cancelled.');
       const result = await runCoverage(
         data,
         options.groups,
@@ -196,7 +195,10 @@ export function Coverage() {
           savePrefs({ coverageList: list });
         },
         controller.signal,
-        (counts) => setProgress((p) => p && { ...p, counted: [...p.counted, counts] }),
+        (counts) => {
+          // Counts from a stopped run can arrive after the next one starts.
+          if (runAbort.current === controller) setProgress((p) => p && { ...p, counted: [...p.counted, counts] });
+        },
       );
       if (controller.signal.aborted) return;
       setRunData(result);
