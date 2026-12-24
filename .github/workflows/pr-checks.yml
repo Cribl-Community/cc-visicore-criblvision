@@ -29,3 +29,8 @@ jobs:
       - run: npm run build
       # Runs the unit tests once the package defines a test script.
       - run: npm run test --if-present
+      # Opens the built app in Chrome and fails if the page is blank.
+      - run: |
+          npm run preview &
+          curl -s --retry 10 --retry-connrefused -o /dev/null http://localhost:4173
+          google-chrome --headless --virtual-time-budget=10000 --dump-dom http://localhost:4173 | grep -q 'class="sidebar"'
