@@ -1,10 +1,11 @@
 import type { Group } from './types';
-import { apiGet, fetchNodeCount, getGroups, IS_DEMO, runSearch } from './client';
+import { apiGet, fetchNodeCount, fetchNodes, getGroups, IS_DEMO, runSearch } from './client';
 import { limitedFetch } from './limiter';
 import {
   buildCoverageQuery,
   chunk,
   coverageChunkNumber,
+  latestCheckIns,
   MAX_HOST_ROWS,
   storedChunkCount,
   summarize,
@@ -23,6 +24,8 @@ import {
 const API_URL = (typeof window !== 'undefined' && window.CRIBL_API_URL) || '';
 const LOOKUPS = '/m/default_search/system/lookups';
 const CHUNK_ROWS = 40_000;
+// Few enough that the host names fit in a request's URL.
+const HOSTS_PER_LOOKUP = 100;
 
 export interface GroupCounts {
   deployed: number;
@@ -122,6 +125,34 @@ export async function countGroup(group: string, onlineSince: number): Promise<Gr
     fetchNodeCount(base + ' && lastMsgTime>=' + onlineSince),
   ]);
   return { deployed, connected, active, online };
+}
+
+export interface CheckIns {
+  /** When the Leader was asked, in ms. */
+  at: number;
+  /** Latest check-in per host, in ms. Hosts the Leader doesn't know are left out. */
+  byHost: Map<string, number>;
+}
+
+/** Asks the Leader when these hosts last checked in, in any group. */
+export async function getCheckIns(hosts: string[]): Promise<CheckIns> {
+  const at = Date.now();
+  if (IS_DEMO) return { at, byHost: new Map(hosts.map((host) => [host, at - 12 * 86_400_000])) };
+
+  // The same match as hostKey: the short name, or the whole IP address.
+  const name = '(info.hostname || id).toUpperCase()';
+  const pages = await Promise.all(
+    chunk(hosts, HOSTS_PER_LOOKUP).map(async (part) => {
+      const list = JSON.stringify(part);
+      const page = await fetchNodes(`${list}.includes(${name}) || ${list}.includes(${name}.split(".")[0])`, { limit: 1000 });
+      if (page.items.length < page.total) throw new Error('The Leader returned only some of the last check-ins.');
+      return page.items;
+    }),
+  );
+  return {
+    at,
+    byHost: latestCheckIns(pages.flat().map((node) => ({ name: node.info.hostname || node.id, lastMsgTime: node.lastMsgTime }))),
+  };
 }
 
 /** Stops waiting for `work` as soon as the run is cancelled, even if Cribl never answers. */

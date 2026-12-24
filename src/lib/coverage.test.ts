@@ -5,7 +5,9 @@ import {
   buildCoverageQuery,
   chunk,
   hostKey,
+  latestCheckIns,
   normalizeExpected,
+  notSeenSince,
   parseCsv,
   storedChunkCount,
   summarize,
@@ -153,4 +155,14 @@ test('stored chunks are counted from Search lookup names', () => {
 test('a search that finds no hosts is an error, not zero coverage', () => {
   // With no hosts found, Cribl Search returns only part of the stored list.
   assert.throws(() => summarize([{ host: 'HOST0001', f: 0, e: 1, rows: 0, spellings: 0 }], null), /found no hosts/);
+});
+
+test('the not-seen filter keeps old and unknown hosts, and uses the latest check-in for a host', () => {
+  const checkIns = latestCheckIns([
+    { name: 'ws01.corp.example.com', lastMsgTime: 100 },
+    { name: 'WS01', lastMsgTime: 900 },
+    { name: 'ws02', lastMsgTime: 100 },
+  ]);
+  const rows = [{ host: 'WS01' }, { host: 'WS02' }, { host: 'WS03' }];
+  assert.deepEqual(notSeenSince(rows, checkIns, 500), [{ host: 'WS02' }, { host: 'WS03' }]);
 });

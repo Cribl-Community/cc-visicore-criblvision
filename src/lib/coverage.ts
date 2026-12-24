@@ -252,14 +252,40 @@ export function toLookupCsv(rows: ExpectedHost[]): string {
   return lines.join('\n') + '\n';
 }
 
-export function toMissingCsv(rows: ExpectedHost[], headers?: string[]): string {
-  if (!headers || headers.length === 0) return toLookupCsv(rows);
-  const lines = [headers.map(csvCell).join(',')];
+/** Columns added after the uploaded ones. */
+export interface ExtraColumns {
+  headers: string[];
+  cells: (row: ExpectedHost) => string[];
+}
+
+export function toMissingCsv(rows: ExpectedHost[], headers?: string[], extra?: ExtraColumns): string {
+  const uploaded = headers?.length ? headers : ['host', 'group', 'category'];
+  const lines = [[...uploaded, ...(extra?.headers ?? [])].map(csvCell).join(',')];
   for (const row of rows) {
-    const cells = row.source ?? [row.host, row.group ?? '', row.category ?? ''];
+    const cells = [...(row.source ?? [row.host, row.group ?? '', row.category ?? ''])];
+    if (extra) {
+      // A short row still lines up with the added headers.
+      while (cells.length < uploaded.length) cells.push('');
+      cells.push(...extra.cells(row));
+    }
     lines.push(cells.map(csvCell).join(','));
   }
   return lines.join('\n') + '\n';
+}
+
+/** Each host's latest check-in time in ms. A host can have several nodes, such as after a reinstall. */
+export function latestCheckIns(nodes: { name: string; lastMsgTime?: number }[]): Map<string, number> {
+  const latest = new Map<string, number>();
+  for (const { name, lastMsgTime } of nodes) {
+    const host = hostKey(name);
+    if (host && lastMsgTime) latest.set(host, Math.max(latest.get(host) ?? 0, lastMsgTime));
+  }
+  return latest;
+}
+
+/** The hosts whose latest check-in is before `since`, and the hosts with no check-in at all. */
+export function notSeenSince(rows: ExpectedHost[], checkIns: Map<string, number>, since: number): ExpectedHost[] {
+  return rows.filter((row) => (checkIns.get(row.host) ?? 0) < since);
 }
 
 export function buildCoverageQuery(userQuery: string, hostField: string, chunkCount: number): string {
