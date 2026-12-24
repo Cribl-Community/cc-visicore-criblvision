@@ -658,6 +658,7 @@ export function Coverage() {
                     setMissingPage(0);
                   }}
                   placeholder={hasGroup || hasCategory ? 'Filter host, group, or category' : 'Filter host keys'}
+                  style={{ width: '100%' }}
                 />
               </label>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -701,7 +702,9 @@ export function Coverage() {
             )}
             {notSeen && !checkInLoad.loading && checkInLoad.error && (
               <div className="error-banner" style={{ marginTop: 12 }}>
-                Could not read last check-ins, so every missing host is shown. {checkInLoad.error}
+                Could not read last check-ins, so every missing host is shown.
+                {/* Only the status: the full message holds the request, with up to 100 host names. */}
+                {' '}{checkInLoad.error.split('→').pop()}
               </div>
             )}
             {checkIns && (
