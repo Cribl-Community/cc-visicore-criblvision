@@ -339,6 +339,7 @@ a {
 }
 .card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   margin-bottom: 14px;
