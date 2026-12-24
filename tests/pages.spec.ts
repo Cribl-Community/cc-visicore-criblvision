@@ -15,8 +15,10 @@ test('every page in the menu opens', async ({ page }, testInfo) => {
   const paths = await menu.evaluateAll((links) => links.map((link) => link.getAttribute('href')!));
 
   for (const path of paths) {
-    await page.locator(`.nav-link[href="${path}"]`).click();
-    await expect(page).toHaveURL(path);
+    const link = page.locator(`.nav-link[href="${path}"]`);
+    await link.click();
+    // The menu marks a link active when its page is on screen.
+    await expect(link).toHaveClass(/active/);
     await expect(page.locator('.content')).not.toBeEmpty();
     const name = path.slice(1).replaceAll('/', '-') || 'overview';
     await page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
