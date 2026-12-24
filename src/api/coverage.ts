@@ -124,6 +124,16 @@ export async function countGroup(group: string, onlineSince: number): Promise<Gr
   return { deployed, connected, active, online };
 }
 
+/** Stops waiting for `work` as soon as the run is cancelled, even if Cribl never answers. */
+export function untilCancelled<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const cancel = () => reject(new Error('Coverage run cancelled.'));
+    if (signal?.aborted) cancel();
+    signal?.addEventListener('abort', cancel, { once: true });
+    work.then(resolve, reject);
+  });
+}
+
 export async function runCoverage(
   expected: NormalizedExpected | null,
   groupIds: string[],
@@ -133,11 +143,12 @@ export async function runCoverage(
   hostField: string,
   onUploadComplete?: () => void,
   signal?: AbortSignal,
+  onGroupCounted?: (counts: GroupCounts) => void,
 ): Promise<CoverageRun> {
   if (expected && expected.rows.length >= MAX_HOST_ROWS) {
     throw new Error('The expected list has ' + MAX_HOST_ROWS.toLocaleString() + ' or more hosts. Split the list so coverage counts stay exact.');
   }
-  const chunkCount = expected ? chunk(expected.rows, CHUNK_ROWS).length : await storedChunks();
+  const chunkCount = expected ? chunk(expected.rows, CHUNK_ROWS).length : await untilCancelled(storedChunks(), signal);
   if (chunkCount < 1) {
     throw new Error(expected ? 'Upload a CSV with at least one expected host.' : 'No stored list. Choose a CSV with at least one host.');
   }
@@ -151,16 +162,30 @@ export async function runCoverage(
     : Promise.resolve(chunkCount);
   const [uploadedChunks, groupPairs] = await Promise.all([
     uploadPromise,
-    Promise.all(
-      groupIds.map(async (group) => [group, await countGroup(group, onlineSince)] as const),
+    untilCancelled(
+      Promise.all(
+        groupIds.map(async (group) => {
+          const counts = await countGroup(group, onlineSince);
+          onGroupCounted?.(counts);
+          return [group, counts] as const;
+        }),
+      ),
+      signal,
     ),
-  ]);
+  ]).catch(async (error: unknown) => {
+    // Finish saving the list first: a half-saved list would give everyone wrong counts.
+    await uploadPromise.catch(() => {});
+    throw error;
+  });
   if (signal?.aborted) throw new Error('Coverage run cancelled.');
   if (uploadedChunks !== chunkCount) throw new Error('The expected host list was not fully uploaded.');
 
   const search = IS_DEMO
     ? { rows: demoCoverageRows as CoverageSearchRow[], total: demoCoverageRows.length }
-    : await runSearch(query, earliest.trim() || '-24h', { timeoutMs: 900_000, maxRows: MAX_HOST_ROWS, signal });
+    : await untilCancelled(
+        runSearch(query, earliest.trim() || '-24h', { timeoutMs: 900_000, maxRows: MAX_HOST_ROWS, signal }),
+        signal,
+      );
   // The query caps Search at MAX_HOST_ROWS, so reaching it means hosts may be cut off.
   if (search.rows.length >= MAX_HOST_ROWS) {
     throw new Error('The search returned ' + MAX_HOST_ROWS.toLocaleString() + ' or more hosts. Narrow the search so coverage counts stay exact.');
