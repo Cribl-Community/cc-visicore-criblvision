@@ -26,6 +26,9 @@ dist-ssr
 # Cribl app package archives
 build
 
+# Page screenshots from the browser test
+test-results
+
 # Cribl Git-install pack layout (committed by release CI only)
 static
 default
