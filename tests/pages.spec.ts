@@ -14,11 +14,15 @@ test('every page in the menu opens', async ({ page }, testInfo) => {
   await expect(menu.first()).toBeVisible();
   const paths = await menu.evaluateAll((links) => links.map((link) => link.getAttribute('href')!));
 
-  for (const path of paths) {
-    await page.locator(`.nav-link[href="${path}"]`).click();
-    await expect(page).toHaveURL(path);
+  for (const [index, path] of paths.entries()) {
+    const link = page.locator(`.nav-link[href="${path}"]`);
+    await link.click();
+    // The menu marks a link active when its page is on screen.
+    await expect(link).toHaveClass(/active/);
     await expect(page.locator('.content')).not.toBeEmpty();
-    const name = path.slice(1).replaceAll('/', '-') || 'overview';
+    // Numbered in menu order, such as 01-overview.png.
+    const number = String(index + 1).padStart(2, '0');
+    const name = `${number}-${path.slice(1).replaceAll('/', '-') || 'overview'}`;
     await page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
     expect(errors, path).toEqual([]);
   }
