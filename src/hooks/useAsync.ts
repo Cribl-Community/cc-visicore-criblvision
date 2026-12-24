@@ -51,9 +51,15 @@ export function useAsync<T>(loader: () => Promise<T>, deps: LoadDep[]): AsyncSta
   const load = useEffectEvent(loader);
   const depsKey = JSON.stringify(deps);
 
+  // New values start a new load, so show it as loading right away.
+  const [loadingKey, setLoadingKey] = useState(depsKey);
+  if (loadingKey !== depsKey) {
+    setLoadingKey(depsKey);
+    setState((s) => ({ ...s, loading: true, error: null }));
+  }
+
   useEffect(() => {
     let alive = true;
-    setState((s) => ({ ...s, loading: true, error: null }));
     const finishLoad = startLoad();
     // Calling the loader inside the chain means even an error it throws before
     // returning a promise reaches .catch, and finishLoad still runs.

@@ -19,6 +19,7 @@ import { GroupHealthList } from '../components/FleetMap';
 import { NodeHealthBar } from '../components/NodeHealthBar';
 import { countHealth, normHealth } from '../lib/metrics';
 import { formatBytes, formatCount, formatTime, timeAgo } from '../lib/format';
+import { useNow } from '../hooks/useNow';
 
 /**
  * Last update, numeric status metrics and any status message for one Source or
@@ -64,7 +65,7 @@ function RelatedLogs({ kind, id, group }: { kind: 'input' | 'output'; id: string
   // Loaded once when the row is opened — these are several node requests, so
   // they don't ride the 30s auto-refresh.
   const logs = useAsync(() => getIOLogs(kind, id, group, IO_LOG_RANGE_SEC), [kind, id, group]);
-  const now = Date.now();
+  const now = useNow();
   return (
     <>
       <div className="section-title" style={{ margin: '14px 0 8px' }}>

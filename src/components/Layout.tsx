@@ -26,6 +26,7 @@ import {
   IconMail,
   IconRefresh,
 } from './icons';
+import { useNow } from '../hooks/useNow';
 
 const NAV = [
   { to: '/', label: 'Overview', Icon: IconOverview, title: 'Deployment Overview' },
@@ -92,7 +93,7 @@ export function Layout() {
   const { settingsReady, groups, group, setGroup, range, setRangeId, refresh, lastRefresh, tick } = useApp();
   const loc = useLocation();
   const active = NAV.flatMap((n) => [n, ...(n.sub ?? [])]).find((n) => n.to === loc.pathname) ?? NAV[0];
-  const now = Date.now();
+  const now = useNow();
 
   return (
     <div className="app">

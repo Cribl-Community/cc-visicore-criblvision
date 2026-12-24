@@ -22,6 +22,7 @@ import { loadOverviewSnapshot, saveOverviewSnapshot, type TopEntry } from '../li
 import type { WorkerNode } from '../api/types';
 import { toPoints, sumAlias, countHealth } from '../lib/metrics';
 import { formatBytes, formatCount, formatDate, formatPct, formatTime, reductionPct, timeAgo } from '../lib/format';
+import { useNow } from '../hooks/useNow';
 
 function topEntries(items: TopItem[] | null | undefined): TopEntry[] {
   return (items ?? []).slice(0, 8).map((s) => ({ id: s.id, value: s.bytes }));
@@ -29,7 +30,7 @@ function topEntries(items: TopItem[] | null | undefined): TopEntry[] {
 
 /** Says that saved results are showing and how old they are. The word carries the meaning; the dot color only repeats it. */
 function SavedNotice({ at }: { at: number }) {
-  const now = Date.now();
+  const now = useNow();
   const hours = (now - at) / 3_600_000;
   const [word, color] =
     hours < 1 ? ['Recent', 'var(--chart-1)'] : hours < 24 ? ['Older', 'var(--chart-4)'] : ['Old', 'var(--chart-2)'];

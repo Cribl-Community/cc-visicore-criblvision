@@ -7,6 +7,7 @@ import { Card, StatTile, Loading, ErrorBanner, Meter } from '../components/ui';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { linearTrend } from '../lib/metrics';
 import { formatBytes, formatPct, reductionPct } from '../lib/format';
+import { useNow } from '../hooks/useNow';
 
 const GB = 1024 ** 3;
 
@@ -49,6 +50,8 @@ export function DataValue() {
   const inPoints = items.map((d) => ({ t: d.startTime, v: d.inBytes }));
   const outPoints = items.map((d) => ({ t: d.startTime, v: d.outBytes }));
 
+  const now = useNow();
+
   // License headroom: trend the last two weeks of daily ingest toward the
   // daily quota. Null when the license reports no quota.
   const headroom = useMemo(() => {
@@ -62,11 +65,11 @@ export function DataValue() {
     if (avg >= quotaBytes) {
       daysToLimit = 0;
     } else if (trend && trend.slopePerDay > 0) {
-      const days = (quotaBytes - trend.at(Date.now())) / trend.slopePerDay;
+      const days = (quotaBytes - trend.at(now)) / trend.slopePerDay;
       daysToLimit = Math.max(0, Math.ceil(days));
     }
     return { quotaBytes, avg, peak, growthPerDay: trend?.slopePerDay ?? 0, daysToLimit };
-  }, [items, quota.data]);
+  }, [items, quota.data, now]);
 
   return (
     <>

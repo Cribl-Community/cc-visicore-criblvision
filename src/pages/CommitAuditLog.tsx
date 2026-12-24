@@ -5,6 +5,7 @@ import { getCommitHistory, getCommitDetail, type CommitDetail, type DiffFileEntr
 import { Card, StatTile, Loading, ErrorBanner } from '../components/ui';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { formatCount, formatTime, formatDate, timeAgo } from '../lib/format';
+import { useNow } from '../hooks/useNow';
 
 const COMMIT_FETCH_COUNT = 300;
 
@@ -77,9 +78,10 @@ export function CommitAuditLog() {
 
   const commits = useAsync(() => getCommitHistory(COMMIT_FETCH_COUNT), [tick]);
 
+  const now = useNow();
   const latest = commits.data?.[0];
-  const oldestMs = commits.data?.length ? commits.data[commits.data.length - 1].date : Date.now();
-  const sinceMs = allFetched ? oldestMs : Date.now() - range.rangeSeconds * 1000;
+  const oldestMs = commits.data?.length ? commits.data[commits.data.length - 1].date : now;
+  const sinceMs = allFetched ? oldestMs : now - range.rangeSeconds * 1000;
   const needle = q.trim().toLowerCase();
   const filtered = useMemo(() => {
     return (commits.data ?? []).filter((c) => {
@@ -195,13 +197,13 @@ export function CommitAuditLog() {
               {!needle && latest && (
                 <>
                   {' '}
-                  — the most recent was {timeAgo(latest.date, Date.now())} by {latest.authorName}
+                  — the most recent was {timeAgo(latest.date, now)} by {latest.authorName}
                 </>
               )}
             </span>
             {!allFetched && (
               <div style={{ display: 'flex', gap: 8 }}>
-                {range.id !== '7d' && latest && Date.now() - latest.date < 7 * 86_400_000 && (
+                {range.id !== '7d' && latest && now - latest.date < 7 * 86_400_000 && (
                   <button className="btn btn-sm" onClick={() => setRangeId('7d')}>
                     Show last 7 days
                   </button>

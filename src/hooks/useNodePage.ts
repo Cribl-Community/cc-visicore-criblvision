@@ -55,9 +55,7 @@ export function useNodePage(group: string, tick: number): NodePageState {
 
   // Nodes left since the last refresh: step back to the page that is now last.
   const lastPage = Math.max(0, Math.ceil(total / NODE_PAGE_SIZE) - 1);
-  useEffect(() => {
-    if (!loaded.loading && loaded.data && page > lastPage) setPosition({ scope, page: lastPage });
-  }, [loaded.loading, loaded.data, page, lastPage, scope]);
+  if (!loaded.loading && loaded.data && page > lastPage) setPosition({ scope, page: lastPage });
 
   return {
     nodes: loaded.data?.items ?? [],

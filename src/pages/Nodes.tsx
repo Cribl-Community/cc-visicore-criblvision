@@ -17,6 +17,7 @@ import { HostMap, NodeDrawer } from '../components/FleetMap';
 import { summarizeGroups } from '../lib/fleet';
 import { formatBytes, formatDuration, timeAgo } from '../lib/format';
 import type { WorkerNode } from '../api/types';
+import { useNow } from '../hooks/useNow';
 
 // Per-node metrics are one API call each, so only the nodes on the current
 // table page get sparklines, and only so far back (long windows return huge
@@ -117,7 +118,7 @@ export function Nodes() {
     for (const g of fleetNodes.loaded.values()) for (const w of g.nodes) sum += w.workerProcesses ?? 0;
     return sum;
   }, [fleetNodes]);
-  const now = Date.now();
+  const now = useNow();
   const leader = sys.data;
 
   const drift = useMemo(

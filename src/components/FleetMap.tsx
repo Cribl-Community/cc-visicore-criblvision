@@ -12,6 +12,7 @@ import { nodeHealthy, type FleetSummary, type GroupStatus, type GroupSummary } f
 import { formatBytes, timeAgo } from '../lib/format';
 import { HealthBadge, Meter } from './ui';
 import { Sparkline } from './charts/Sparkline';
+import { useNow } from '../hooks/useNow';
 
 const STATUS_COLOR: Record<GroupStatus, string> = {
   Green: 'var(--ok)',
@@ -505,6 +506,7 @@ export function NodeDrawer({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const now = useNow();
   const { info } = node;
   const diskPct =
     info.totalDiskSpace && info.freeDiskSpace != null ? (1 - info.freeDiskSpace / info.totalDiskSpace) * 100 : null;
@@ -516,8 +518,8 @@ export function NodeDrawer({
     ['CPUs', String(info.cpus ?? '—')],
     ['Memory', info.totalmem ? formatBytes(info.totalmem) : '—'],
     ['Platform', [info.platform, info.architecture].filter(Boolean).join(' / ') || '—'],
-    ['Last heartbeat', node.lastMsgTime ? timeAgo(node.lastMsgTime, Date.now()) : '—'],
-    ['Cribl started', info.cribl?.startTime ? timeAgo(info.cribl.startTime, Date.now()) : '—'],
+    ['Last heartbeat', node.lastMsgTime ? timeAgo(node.lastMsgTime, now) : '—'],
+    ['Cribl started', info.cribl?.startTime ? timeAgo(info.cribl.startTime, now) : '—'],
   ];
 
   return (

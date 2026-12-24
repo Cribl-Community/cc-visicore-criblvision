@@ -5,6 +5,7 @@ import { getJobs, getJobErrors, streamLink, type JobWithGroup } from '../api/cli
 import type { JobError } from '../api/types';
 import { Card, StatTile, Loading, ErrorBanner, HealthBadge } from '../components/ui';
 import { formatBytes, formatCount, formatTime, timeAgo } from '../lib/format';
+import { useNow } from '../hooks/useNow';
 
 type Filter = 'all' | 'failed' | 'running' | 'scheduled';
 
@@ -170,7 +171,7 @@ export function Jobs() {
     return list;
   }, [rows, filter, q, failed, running, scheduled]);
 
-  const now = Date.now();
+  const now = useNow();
 
   return (
     <>

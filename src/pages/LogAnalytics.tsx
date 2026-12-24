@@ -64,11 +64,9 @@ export function LogAnalytics() {
 
   const timeSeries = useMemo(() => {
     const bucketMs = Math.max(1000, range.bucketSeconds * 1000);
-    const nowMs = Date.now();
-    const startMs = nowMs - range.rangeSeconds * 1000;
     const byBucket = new Map<number, Map<string, number>>();
     for (const e of filtered) {
-      const bucketStart = startMs + Math.floor((e.time - startMs) / bucketMs) * bucketMs;
+      const bucketStart = Math.floor(e.time / bucketMs) * bucketMs;
       const rec = byBucket.get(bucketStart) ?? new Map<string, number>();
       rec.set(e.level, (rec.get(e.level) ?? 0) + 1);
       byBucket.set(bucketStart, rec);
@@ -79,7 +77,7 @@ export function LogAnalytics() {
       color: LEVEL_COLOR[l],
       points: times.map((t) => ({ t, v: byBucket.get(t)?.get(l) ?? 0 })),
     }));
-  }, [filtered, levels, range.bucketSeconds, range.rangeSeconds]);
+  }, [filtered, levels, range.bucketSeconds]);
 
   const tableRows = useMemo(() => {
     const map = new Map<string, { level: string; channel: string; message: string; count: number; lastTime: number }>();
