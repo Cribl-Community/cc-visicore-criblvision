@@ -7,7 +7,6 @@ import {
   hostKey,
   latestCheckIns,
   normalizeExpected,
-  notSeenSince,
   parseCsv,
   storedChunkCount,
   summarize,
@@ -157,12 +156,13 @@ test('a search that finds no hosts is an error, not zero coverage', () => {
   assert.throws(() => summarize([{ host: 'HOST0001', f: 0, e: 1, rows: 0, spellings: 0 }], null), /found no hosts/);
 });
 
-test('the not-seen filter keeps old and unknown hosts, and uses the latest check-in for a host', () => {
+test('the missing hosts CSV shows the latest check-in of each host', () => {
   const checkIns = latestCheckIns([
-    { name: 'ws01.corp.example.com', lastMsgTime: 100 },
-    { name: 'WS01', lastMsgTime: 900 },
-    { name: 'ws02', lastMsgTime: 100 },
+    { name: 'ws01.corp.example.com', lastMsgTime: Date.UTC(2026, 0, 5) },
+    { name: 'WS01', lastMsgTime: Date.UTC(2026, 0, 2) },
   ]);
-  const rows = [{ host: 'WS01' }, { host: 'WS02' }, { host: 'WS03' }];
-  assert.deepEqual(notSeenSince(rows, checkIns, 500), [{ host: 'WS02' }, { host: 'WS03' }]);
+  assert.equal(
+    toMissingCsv([{ host: 'WS01', source: ['ws01'] }, { host: 'WS02', source: ['ws02', 'A'] }], ['host', 'group'], checkIns),
+    'host,group,last_check_in\nws01,,2026-01-05\nws02,A,No record\n',
+  );
 });

@@ -7,15 +7,15 @@ import { demoCoverageCsvText } from '../api/demo/coverage';
 import { CoverageProgress, type CoverageProgressState } from '../components/CoverageProgress';
 import { Card, Pager, StatTile } from '../components/ui';
 import { useAsync } from '../hooks/useAsync';
+import { useNow } from '../hooks/useNow';
 import {
   breakdown,
+  checkInText,
   normalizeExpected,
-  notSeenSince,
   parseCsv,
   toMissingCsv,
   type BreakdownSplit,
   type ExpectedHost,
-  type ExtraColumns,
   type NormalizedExpected,
   type ParsedCoverageCsv,
 } from '../lib/coverage';
@@ -46,12 +46,8 @@ function rangeText(rangeId: string): string {
   return (TIME_RANGES.find((r) => r.id === rangeId)?.label ?? rangeId).toLowerCase();
 }
 
-function checkInText(time: number | undefined): string {
-  return time ? new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'No record';
-}
-
-function downloadMissingCsv(rows: ExpectedHost[], headers?: string[], fileName = '', extra?: ExtraColumns) {
-  const blob = new Blob([toMissingCsv(rows, headers, extra)], { type: 'text/csv;charset=utf-8' });
+function downloadMissingCsv(rows: ExpectedHost[], headers?: string[], fileName = '', checkIns?: Map<string, number> | null) {
+  const blob = new Blob([toMissingCsv(rows, headers, checkIns)], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -83,8 +79,7 @@ export function Coverage() {
   const [groupFilter, setGroupFilter] = useState('');
   const [missingFilter, setMissingFilter] = useState('');
   const [missingPage, setMissingPage] = useState(0);
-  const [notSeen, setNotSeen] = useState(false);
-  const [notSeenDays, setNotSeenDays] = useState('7');
+  const [notSeenDays, setNotSeenDays] = useState('');
   const [splitBy, setSplitBy] = useState<BreakdownSplit | null>(null);
   const groupSetup = useRef(false);
   const demoRunStarted = useRef(false);
@@ -263,17 +258,15 @@ export function Coverage() {
   const groupOrder = new Map(groupBreakdown.map((entry, index) => [entry.group ?? '', index]));
   const missingNeedle = missingFilter.trim().toLowerCase();
   // Asked only while the filter is on: a long list takes many requests to the Leader.
+  const notSeen = Number(notSeenDays) > 0;
   const checkInLoad = useAsync(
     () => (notSeen && summary ? getCheckIns(summary.missingHosts.map((row) => row.host)) : Promise.resolve(null)),
     [notSeen, summary ? settings.lastRun?.at : null],
   );
   const checkIns = notSeen && !checkInLoad.loading && !checkInLoad.error ? checkInLoad.data : null;
-  const days = Number(notSeenDays);
-  const missingHosts =
-    checkIns && days > 0
-      ? notSeenSince(summary?.missingHosts ?? [], checkIns.byHost, checkIns.at - days * 86_400_000)
-      : (summary?.missingHosts ?? []);
-  const matchingMissing = missingHosts.filter((row) => {
+  const notSeenSince = useNow() - Number(notSeenDays) * 86_400_000;
+  const matchingMissing = (summary?.missingHosts ?? []).filter((row) => {
+    if (checkIns && (checkIns.get(row.host) ?? 0) >= notSeenSince) return false;
     if (!missingNeedle) return true;
     return (
       row.host.toLowerCase().includes(missingNeedle) ||
@@ -312,16 +305,6 @@ export function Coverage() {
       : [];
   const groupTotals = runData?.totals ?? { deployed: 0, connected: 0, active: 0, online: 0 };
   const runRangeId = settings.lastRun?.rangeId ?? range.id;
-  const lastData = `None in the ${rangeText(runRangeId)}`;
-  const checkInColumns: ExtraColumns | undefined = checkIns
-    ? {
-        headers: ['last_check_in', 'last_data'],
-        cells: (row) => {
-          const time = checkIns.byHost.get(row.host);
-          return [time ? new Date(time).toISOString() : 'No record', lastData];
-        },
-      }
-    : undefined;
   const canRun =
     (expected ? expected.rows.length > 0 : Boolean(storedList)) &&
     settings.groups.length > 0 &&
@@ -658,59 +641,38 @@ export function Coverage() {
                     setMissingPage(0);
                   }}
                   placeholder={hasGroup || hasCategory ? 'Filter host, group, or category' : 'Filter host keys'}
-                  style={{ width: '100%' }}
                 />
               </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <input
-                    type="checkbox"
-                    checked={notSeen}
-                    onChange={(event) => {
-                      setNotSeen(event.target.checked);
-                      setMissingPage(0);
-                    }}
-                  />
-                  Not seen in
-                </label>
+              <label>
+                <span className="control-label">Not seen in (days)</span>
                 <input
                   className="select"
                   type="number"
                   min={1}
-                  aria-label="Days not seen"
                   value={notSeenDays}
                   onChange={(event) => {
                     setNotSeenDays(event.target.value);
                     setMissingPage(0);
                   }}
-                  style={{ width: 70, paddingRight: 8 }}
+                  placeholder="Such as 7"
                 />
-                days
-              </div>
+              </label>
               <button
                 className="btn btn-sm"
                 disabled={matchingMissing.length === 0 || (notSeen && checkInLoad.loading)}
-                onClick={() =>
-                  downloadMissingCsv(matchingMissing, expected?.headers, expected ? fileName : '', checkInColumns)
-                }
+                onClick={() => downloadMissingCsv(matchingMissing, expected?.headers, expected ? fileName : '', checkIns)}
               >
                 Download CSV
               </button>
             </div>
-            {notSeen && checkInLoad.loading && (
-              <div className="muted" role="status" style={{ marginTop: 12 }}>Asking the Leader for last check-ins…</div>
-            )}
-            {notSeen && !checkInLoad.loading && checkInLoad.error && (
-              <div className="error-banner" style={{ marginTop: 12 }}>
-                Could not read last check-ins, so every missing host is shown.
-                {/* Only the status: the full message holds the request, with up to 100 host names. */}
-                {' '}{checkInLoad.error.split('→').pop()}
-              </div>
-            )}
-            {checkIns && (
-              <div className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>
-                {formatCount(missingHosts.length)} of {formatCount(summary.missingHosts.length)} missing hosts.
-                {' '}Last check-in comes from the Leader. No record means the Leader doesn't list the host.
+            {notSeen && (
+              <div className="muted" role="status" style={{ marginTop: 12, fontSize: 12.5 }}>
+                {checkInLoad.loading
+                  ? 'Asking the Leader for last check-ins…'
+                  : checkInLoad.error
+                    ? // Only the status: the full message holds the request, with host names.
+                      `Could not read last check-ins, so every missing host is shown. ${checkInLoad.error.split('→').pop()}`
+                    : "No record means the Leader doesn't list the host."}
               </div>
             )}
             {pagedMissing.length === 0 ? (
@@ -724,8 +686,7 @@ export function Coverage() {
                         <th className="no-sort">Host</th>
                         {hasGroup && <th className="no-sort">Group</th>}
                         {hasCategory && <th className="no-sort">Category</th>}
-                        {checkIns && <th className="no-sort">Last check-in</th>}
-                        {checkIns && <th className="no-sort">Last data</th>}
+                        {checkIns && <th className="no-sort">Last check-in (UTC)</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -734,8 +695,7 @@ export function Coverage() {
                           <td className="mono">{row.host}</td>
                           {hasGroup && <td>{row.group || '(blank)'}</td>}
                           {hasCategory && <td>{row.category || '(blank)'}</td>}
-                          {checkIns && <td>{checkInText(checkIns.byHost.get(row.host))}</td>}
-                          {checkIns && <td>{lastData}</td>}
+                          {checkIns && <td>{checkInText(checkIns.get(row.host))}</td>}
                         </tr>
                       ))}
                     </tbody>
