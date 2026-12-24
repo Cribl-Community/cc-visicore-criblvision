@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { formatTime, formatDate } from '../../lib/format';
 
 export interface ChartPoint {
@@ -82,7 +82,7 @@ export function TimeSeriesChart({
     for (let k = 0; k < xTickCount; k++) xTicks.push(Math.round((k / (xTickCount - 1)) * (n - 1)));
   }
 
-  const gid = useRef(`g${Math.floor(performance.now() % 1e6)}`).current;
+  const gid = useId();
 
   function onMove(e: React.MouseEvent) {
     const rect = (e.currentTarget as SVGElement).getBoundingClientRect();

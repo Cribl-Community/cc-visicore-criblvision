@@ -7,6 +7,7 @@ import { analyzeRoutes, type RouteHealth as RouteRow } from '../lib/routeHealth'
 import { usePref } from '../lib/prefs';
 import { Card, StatTile, Loading, ErrorBanner, HealthBadge } from '../components/ui';
 import { formatBytes, formatCount, formatDuration, timeAgo } from '../lib/format';
+import { useNow } from '../hooks/useNow';
 
 // "Stalled after" thresholds. Applied client-side, so changing it re-scores
 // the already-fetched window without a refetch.
@@ -67,7 +68,7 @@ export function RouteHealthPage() {
   // A route can only look "stalled" if the lookback window is longer than the
   // stall threshold; otherwise a silent route simply has no rows in the window.
   const windowTooShort = lookbackSeconds <= stallSeconds;
-  const now = Date.now();
+  const now = useNow();
 
   return (
     <>

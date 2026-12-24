@@ -22,11 +22,13 @@ export function HealthDonut({ counts, size = 132 }: { counts: HealthCounts; size
   // Show the three health states always; show Unknown only when present.
   const SEGS = ALL_SEGS.filter((s) => s.key !== 'Unknown' || counts.Unknown > 0);
 
-  let offset = 0;
-  const arcs = SEGS.map((s) => {
+  const arcs = SEGS.map((s, i) => {
     const val = counts[s.key];
     const frac = val / total;
     const dash = frac * circ;
+    // Each arc starts where the ones before it end.
+    const before = SEGS.slice(0, i).reduce((sum, seg) => sum + counts[seg.key], 0);
+    const offset = (before / total) * circ;
     const el = (
       <circle
         key={s.key}
@@ -42,7 +44,6 @@ export function HealthDonut({ counts, size = 132 }: { counts: HealthCounts; size
         transform={`rotate(-90 ${cx} ${cy})`}
       />
     );
-    offset += dash;
     return val > 0 ? el : null;
   });
 

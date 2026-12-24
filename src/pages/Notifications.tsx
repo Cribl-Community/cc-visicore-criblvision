@@ -7,6 +7,7 @@ import { Card, StatTile, Loading, ErrorBanner } from '../components/ui';
 import { IconChevron } from '../components/icons';
 import { timeAgo } from '../lib/format';
 import { alertLabel, alertNotifications } from '../lib/alertCatalog';
+import { useNow } from '../hooks/useNow';
 
 const SEV_LABEL: Record<Severity, string> = { error: 'Error', warn: 'Warn', info: 'Info' };
 const SEV_CLASS: Record<Severity, string> = {
@@ -66,13 +67,13 @@ export function Notifications() {
   const [filter, setFilter] = useState<'all' | Severity>('all');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const now = Date.now();
+  const now = useNow();
 
   const [age, setAge] = useState<AgeId>('7d');
   const all = useMemo(() => {
-    const cutoff = Date.now() - (AGES.find((a) => a.id === age)?.ms ?? Infinity);
+    const cutoff = now - (AGES.find((a) => a.id === age)?.ms ?? Infinity);
     return (msgs.data ?? []).filter((m) => !m.time || m.time >= cutoff);
-  }, [msgs.data, age]);
+  }, [msgs.data, age, now]);
   const counts = useMemo(() => {
     const c = { error: 0, warn: 0, info: 0 };
     for (const m of all) c[normSev(m.severity)]++;
