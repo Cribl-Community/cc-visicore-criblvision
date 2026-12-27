@@ -1,10 +1,11 @@
 import type { Group } from './types';
-import { apiGet, fetchNodeCount, getGroups, IS_DEMO, runSearch } from './client';
+import { apiGet, fetchNodeCount, fetchNodes, getGroups, IS_DEMO, runSearch } from './client';
 import { limitedFetch } from './limiter';
 import {
   buildCoverageQuery,
   chunk,
   coverageChunkNumber,
+  latestCheckIns,
   MAX_HOST_ROWS,
   storedChunkCount,
   summarize,
@@ -122,6 +123,24 @@ export async function countGroup(group: string, onlineSince: number): Promise<Gr
     fetchNodeCount(base + ' && lastMsgTime>=' + onlineSince),
   ]);
   return { deployed, connected, active, online };
+}
+
+/** Asks the Leader when these hosts last checked in, in any group. */
+export async function getCheckIns(hosts: string[]): Promise<Map<string, number>> {
+  if (IS_DEMO) return new Map(hosts.map((host) => [host, Date.now() - 12 * 86_400_000]));
+
+  // The same match as hostKey: the short name, or the whole IP address.
+  const name = '(info.hostname || id).toUpperCase()';
+  const pages = await Promise.all(
+    // 100 host names fit in a request's URL.
+    chunk(hosts, 100).map(async (part) => {
+      const list = JSON.stringify(part);
+      const page = await fetchNodes(`${list}.includes(${name}) || ${list}.includes(${name}.split(".")[0])`, { limit: 1000 });
+      if (page.items.length < page.total) throw new Error('The Leader returned only some of the last check-ins.');
+      return page.items;
+    }),
+  );
+  return latestCheckIns(pages.flat().map((node) => ({ name: node.info.hostname || node.id, lastMsgTime: node.lastMsgTime })));
 }
 
 /** Stops waiting for `work` as soon as the run is cancelled, even if Cribl never answers. */

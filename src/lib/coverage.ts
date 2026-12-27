@@ -252,14 +252,30 @@ export function toLookupCsv(rows: ExpectedHost[]): string {
   return lines.join('\n') + '\n';
 }
 
-export function toMissingCsv(rows: ExpectedHost[], headers?: string[]): string {
-  if (!headers || headers.length === 0) return toLookupCsv(rows);
-  const lines = [headers.map(csvCell).join(',')];
+export function toMissingCsv(rows: ExpectedHost[], headers?: string[], checkIns?: Map<string, number> | null): string {
+  const columns = headers?.length ? headers : ['host', 'group', 'category'];
+  const lines = [(checkIns ? [...columns, 'last_check_in'] : columns).map(csvCell).join(',')];
   for (const row of rows) {
-    const cells = row.source ?? [row.host, row.group ?? '', row.category ?? ''];
+    const cells = [...(row.source ?? [row.host, row.group ?? '', row.category ?? ''])];
+    if (checkIns) cells[columns.length] = checkInText(checkIns.get(row.host));
     lines.push(cells.map(csvCell).join(','));
   }
   return lines.join('\n') + '\n';
+}
+
+/** Each host's latest check-in, in ms. A host can have several nodes, such as after a reinstall. */
+export function latestCheckIns(nodes: { name: string; lastMsgTime?: number }[]): Map<string, number> {
+  const latest = new Map<string, number>();
+  for (const { name, lastMsgTime = 0 } of nodes) {
+    const host = hostKey(name);
+    latest.set(host, Math.max(latest.get(host) ?? 0, lastMsgTime));
+  }
+  return latest;
+}
+
+/** The UTC date of a check-in. */
+export function checkInText(time?: number): string {
+  return time ? new Date(time).toISOString().slice(0, 10) : 'No record';
 }
 
 export function buildCoverageQuery(userQuery: string, hostField: string, chunkCount: number): string {
