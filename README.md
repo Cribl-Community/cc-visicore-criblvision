@@ -95,6 +95,8 @@ Across pages, select a group and time range or refresh on demand. Choose 1h, 6h,
 stops, while hidden tabs wait until visible again. Route Health always covers at
 least two hours; Data Value uses billing days. Coverage uses the
 selected time range, has its own group selection, and runs only when you ask.
+To check a week or a month of hosts, see
+[Coverage over longer ranges](https://github.com/Cribl-Community/cc-visicore-criblvision/blob/main/docs/COVERAGE.md).
 
 ## Alerts
 
