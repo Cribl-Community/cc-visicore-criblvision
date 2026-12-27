@@ -1232,6 +1232,16 @@ button.multi-option {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
 }
+.modal-locked {
+  width: calc(100% - 32px);
+  margin: auto;
+  color: inherit;
+}
+.modal-locked::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px) grayscale(1);
+  cursor: not-allowed;
+}
 .modal .prio-select {
   width: auto;
 }
