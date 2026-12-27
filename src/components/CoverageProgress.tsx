@@ -10,7 +10,7 @@ export interface CoverageProgressState {
   counted: GroupCounts[];
 }
 
-const focusDialog = (el: HTMLDivElement | null) => el?.focus();
+const openDialog = (el: HTMLDialogElement | null) => el?.showModal();
 
 function Step({ label, detail, state }: { label: string; detail: string; state: 'waiting' | 'running' | 'done' }) {
   return (
@@ -43,47 +43,50 @@ export function CoverageProgress({ progress, onCancel }: { progress: CoveragePro
   const searching = groupsDone && (uploading === null || listSaved);
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal" role="dialog" aria-modal="true" aria-label="Running coverage" tabIndex={-1} ref={focusDialog}>
-        <div>
-          <div className="card-title">Running coverage</div>
-          <div className="muted" style={{ fontSize: 12, paddingTop: 6 }}>
-            The page is locked until this finishes. Elapsed: {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
-          </div>
-        </div>
-        {uploading !== null && (
-          <Step
-            label="Save the host list"
-            detail={uploading.toLocaleString() + ' hosts'}
-            state={listSaved ? 'done' : 'running'}
-          />
-        )}
-        <Step
-          label="Count nodes in Leader groups"
-          detail={`${counted.length} of ${groups} groups · ${sum('deployed')} deployed · ${sum('online')} online in the time range`}
-          state={groupsDone ? 'done' : 'running'}
-        />
-        <Step
-          label="Search for expected hosts"
-          detail="Hosts that sent data, and missing hosts, appear when the search finishes."
-          state={searching ? 'running' : 'waiting'}
-        />
-        <div>
-          <button
-            className="btn"
-            disabled={cancelling}
-            onClick={() => {
-              setCancelling(true);
-              onCancel();
-            }}
-          >
-            {cancelling ? 'Cancelling…' : 'Cancel'}
-          </button>
-          {cancelling && uploading !== null && !listSaved && (
-            <div className="muted" style={{ fontSize: 12, paddingTop: 6 }}>Finishing the list save first, so the stored list stays complete.</div>
-          )}
+    <dialog
+      className="modal modal-locked"
+      aria-label="Running coverage"
+      ref={openDialog}
+      onKeyDown={(e) => e.key === 'Escape' && e.preventDefault()}
+    >
+      <div>
+        <div className="card-title">Running coverage</div>
+        <div className="muted" style={{ fontSize: 12, paddingTop: 6 }}>
+          Elapsed: {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
         </div>
       </div>
-    </div>
+      {uploading !== null && (
+        <Step
+          label="Save the host list"
+          detail={uploading.toLocaleString() + ' hosts'}
+          state={listSaved ? 'done' : 'running'}
+        />
+      )}
+      <Step
+        label="Count nodes in Leader groups"
+        detail={`${counted.length} of ${groups} groups · ${sum('deployed')} deployed · ${sum('online')} online in the time range`}
+        state={groupsDone ? 'done' : 'running'}
+      />
+      <Step
+        label="Search for expected hosts"
+        detail="Hosts that sent data, and missing hosts, appear when the search finishes."
+        state={searching ? 'running' : 'waiting'}
+      />
+      <div>
+        <button
+          className="btn"
+          disabled={cancelling}
+          onClick={() => {
+            setCancelling(true);
+            onCancel();
+          }}
+        >
+          {cancelling ? 'Cancelling…' : 'Cancel'}
+        </button>
+        {cancelling && uploading !== null && !listSaved && (
+          <div className="muted" style={{ fontSize: 12, paddingTop: 6 }}>Finishing the list save first, so the stored list stays complete.</div>
+        )}
+      </div>
+    </dialog>
   );
 }
