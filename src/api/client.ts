@@ -1164,16 +1164,17 @@ export async function runSearch(
   opts: { timeoutMs?: number; maxRows?: number; signal?: AbortSignal } = {},
 ): Promise<SearchRun> {
   const { timeoutMs = SEARCH_TIMEOUT_MS, maxRows = 50, signal } = opts;
+  // Best-effort cancel; ignore errors and do not await so the caller unblocks immediately.
+  const stopJob = (jobId: string) => {
+    void limitedFetch(`${API_URL}${SEARCH_JOBS}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ query: `.cancel query "${jobId}"`, earliest: '-1m', latest: 'now' }),
+    }).catch(() => {});
+  };
   const abortIfCancelled = (jobId?: string) => {
     if (!signal?.aborted) return;
-    if (jobId) {
-      // Best-effort cancel; ignore errors and do not await so the caller unblocks immediately.
-      void limitedFetch(`${API_URL}${SEARCH_JOBS}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ query: `.cancel query "${jobId}"`, earliest: '-1m', latest: 'now' }),
-      }).catch(() => {});
-    }
+    if (jobId) stopJob(jobId);
     throw new Error('Search cancelled.');
   };
 
@@ -1209,7 +1210,8 @@ export async function runSearch(
       throw new Error(typeof status.error === 'string' ? status.error : `Search ${status.status}.`);
     }
     if (Date.now() > deadline) {
-      throw new Error(`Search is still running after ${Math.round(timeoutMs / 60000)} minutes — try a shorter time range.`);
+      stopJob(id);
+      throw new Error(`Search stopped after ${Math.round(timeoutMs / 60000)} minutes. Try a shorter time range.`);
     }
     await new Promise<void>((resolve) => {
       const onAbort = () => {
