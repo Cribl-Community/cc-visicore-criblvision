@@ -96,6 +96,41 @@ stops, while hidden tabs wait until visible again. Route Health always covers at
 least two hours; Data Value uses billing days. Coverage uses the
 selected time range, has its own group selection, and runs only when you ask.
 
+### Check a week or a month of hosts
+
+Searching raw events over many days can be slow and use a lot of compute. Instead,
+let a scheduled search save each day's hosts, and have Coverage read the saved results.
+
+1. In Cribl Search, save this query as `coverage_hosts_daily`. Use your own dataset:
+
+   ```kusto
+   dataset="your_dataset" | summarize by host
+   ```
+
+   Cribl Search returns [50,000 rows by default](https://docs.cribl.io/search/usage-groups/).
+   With more hosts, a Search Admin can start the query with
+   `set max_results_per_search=200000;`.
+
+2. Set its time range to `-1d` through `now`, and
+   [schedule it](https://docs.cribl.io/search/scheduled-searches/) once a day.
+3. In the schedule's settings, set **Results Access** to **All Members** and
+   **Keep last executions** to `30`. It keeps only 2 runs unless you change this.
+4. In Coverage, use this as the validation query:
+
+   ```kusto
+   dataset="$vt_results" jobName="coverage_hosts_daily" execution > -6 | summarize by host
+   ```
+
+`execution > -6` reads the last 7 daily runs, to match a **7d** range. Use `> -29` for
+the last 30 runs. History starts with the first run, so allow a week or a month
+before you rely on the numbers. See
+[saved results](https://docs.cribl.io/search/vt_results/).
+
+Online comes from the Leader, which removes disconnected nodes. In each fleet's settings,
+set [**Time to keep disconnected Nodes**](https://docs.cribl.io/edge/fleet-settings/)
+longer than the time you want to check. Subfleets need their own setting. To find machines
+that have been off for a month, enter `30` in **Not seen in (days)** under Missing hosts.
+
 ## Alerts
 
 The alert catalog includes 23 ready-made alerts across five groups. Worker Nodes
