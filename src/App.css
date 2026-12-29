@@ -313,6 +313,7 @@ input.select:not([type='file']) {
   border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
   padding: 4px 9px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 /* ---- Content ------------------------------------------------------------ */
@@ -504,6 +505,9 @@ table.data th {
   cursor: pointer;
   user-select: none;
 }
+table.data th.num {
+  text-align: right;
+}
 table.data th.no-sort {
   cursor: default;
 }
@@ -524,6 +528,7 @@ table.data tbody tr:last-child td {
 }
 .num {
   text-align: right;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .mono {
@@ -1012,7 +1017,8 @@ button.multi-option {
 .log-line-text {
   flex: 1 1 auto;
   padding-right: 13px;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   color: var(--text-2);
 }
 
