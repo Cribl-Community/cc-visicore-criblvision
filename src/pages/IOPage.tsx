@@ -183,7 +183,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
   }
 
   // Correlate an IO item with system notifications that name it. Match the id as a
-  // quoted token (e.g. Failed to initialize Source "win-data-gen") in the same group
+  // quoted token (e.g. Failed to initialize Source "datagen-firewall") in the same group
   // (or an ungrouped/global message) to avoid false substring hits.
   function relatedMessages(id: string, grp: string): SystemMessage[] {
     const quoted = `"${id}"`;

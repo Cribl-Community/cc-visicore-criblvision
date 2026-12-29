@@ -35,7 +35,7 @@ export function demoJobs(): JobWithGroup[] {
     mk(2, 'webex-audit-pull', 'default', 'finished', 1, 1, { cron: '*/5 * * * *', events: 220, bytes: 4.4e5 }),
     mk(3, 's3-replay-window', 'default', 'running', 0, 2, { events: 51000, bytes: 8.2e7 }),
     mk(4, 'sailpoint-identity-sync', 'default', 'finished', 0, 4, { cron: '*/5 * * * *', events: 1795, bytes: 2.0e6 }),
-    mk(5, 'tenable-scan-results', 'tenable', 'failed', 2, 0, { cron: '0 * * * *' }),
+    mk(5, 'tenable-scan-results', 'security-tools', 'failed', 2, 0, { cron: '0 * * * *' }),
     mk(6, 'webex-audit-pull', 'default', 'finished', 0, 2, { cron: '*/5 * * * *', events: 305, bytes: 6.1e5 }),
   ];
 }

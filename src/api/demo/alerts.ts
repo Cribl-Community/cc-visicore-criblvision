@@ -19,11 +19,11 @@ export function loadDemoAlerts(): NotificationWithGroup[] {
       condition: 'unhealthy-dest',
       disabled: false,
       targets: ['system_email'],
-      conf: { name: 'to-splunk-dev', timeWindow: '300s', notifyOnResolution: true },
+      conf: { name: 'splunk-lb-firewall', timeWindow: '300s', notifyOnResolution: true },
       targetConfigs: [
         {
           id: 'system_email',
-          conf: { subject: '[CriblVision] to-splunk-dev unhealthy', emailRecipient: { to: 'ops@example.com' } },
+          conf: { subject: '[CriblVision] splunk-lb-firewall unhealthy', emailRecipient: { to: 'ops@example.com' } },
         },
       ],
     },
@@ -33,11 +33,11 @@ export function loadDemoAlerts(): NotificationWithGroup[] {
       condition: 'no-data',
       disabled: true,
       targets: ['system_email'],
-      conf: { name: 'win-data-gen', timeWindow: '15m', notifyOnResolution: true },
+      conf: { name: 'in_windows_metrics', timeWindow: '15m', notifyOnResolution: true },
       targetConfigs: [
         {
           id: 'system_email',
-          conf: { subject: '[CriblVision] win-data-gen silent', emailRecipient: { to: 'ops@example.com' } },
+          conf: { subject: '[CriblVision] in_windows_metrics silent', emailRecipient: { to: 'ops@example.com' } },
         },
       ],
     },

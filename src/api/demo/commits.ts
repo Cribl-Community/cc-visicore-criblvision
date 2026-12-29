@@ -3,12 +3,12 @@
 import type { CommitDetail, CommitInfo } from '../client';
 
 const DEMO_COMMITS: { author: string; email: string; message: string; hoursAgo: number }[] = [
-  { author: 'j.woger', email: 'j.woger@example.com', message: 'Update pipeline: syslog-clean — drop debug fields', hoursAgo: 2 },
+  { author: 'jsmith', email: 'jsmith@example.com', message: 'Update pipeline: syslog-clean — drop debug fields', hoursAgo: 2 },
   { author: 'a.chen', email: 'a.chen@example.com', message: 'Add destination: splunk-hec-dr', hoursAgo: 9 },
-  { author: 'j.woger', email: 'j.woger@example.com', message: 'Increase persistent queue size on AIO_Splunk', hoursAgo: 26 },
+  { author: 'jsmith', email: 'jsmith@example.com', message: 'Increase persistent queue size on splunk_prod', hoursAgo: 26 },
   { author: 'svc-cribl-ci', email: 'ci@example.com', message: 'Sync routes from staging branch', hoursAgo: 30 },
   { author: 'a.chen', email: 'a.chen@example.com', message: 'Fix regex in firewall-filter pipeline', hoursAgo: 55 },
-  { author: 'j.woger', email: 'j.woger@example.com', message: 'Rotate TLS cert for in_syslog_tls', hoursAgo: 80 },
+  { author: 'jsmith', email: 'jsmith@example.com', message: 'Rotate TLS cert for in_syslog_tls', hoursAgo: 80 },
   { author: 'svc-cribl-ci', email: 'ci@example.com', message: 'Sync routes from staging branch', hoursAgo: 100 },
   { author: 'a.chen', email: 'a.chen@example.com', message: 'Remove unused lookup: legacy_hostmap', hoursAgo: 148 },
 ];

@@ -30,7 +30,7 @@ export function demoLogEntries(rangeSeconds: number): LogEntry[] {
     for (const tmpl of DEMO_LOG_MESSAGES[level]) {
       const count = Math.max(1, Math.round((tmpl.weight * rangeSeconds) / 900));
       for (let i = 0; i < count; i++) {
-        const time = nowMs - Math.floor(Math.random() * rangeSeconds * 1000);
+        const time = nowMs - Math.floor(((i + 0.5) / count) * rangeSeconds * 1000);
         entries.push({
           time,
           level: tmpl.level,

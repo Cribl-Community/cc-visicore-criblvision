@@ -47,7 +47,7 @@ export interface SplitSeries {
  * `cribl_wp`) into one aligned time series per distinct id — every series
  * shares the same bucket set, missing values fill as 0.
  *
- * Metric dimensions come formatted `<type>:<id>` (e.g. `splunk:AIO_Splunk`);
+ * Metric dimensions come formatted `<type>:<id>` (e.g. `splunk:splunk_prod`);
  * the type prefix is stripped so ids line up with the plain ids used
  * elsewhere (status API, chip filters).
  *

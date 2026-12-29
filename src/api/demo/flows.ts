@@ -7,7 +7,7 @@ import { demoJitter } from './series';
 // Demo backpressure/PQ profiles keyed by `${group}::${outputId}` — one output
 // currently backpressured with a deep PQ, one that recovered earlier.
 export const DEMO_PQ: Record<string, { pqBytes: number; peak: number; now: boolean; buckets: number }> = {
-  'default::AIO_Splunk': { pqBytes: 3.2 * 1024 ** 3, peak: 4.1 * 1024 ** 3, now: true, buckets: 9 },
+  'default::splunk_prod': { pqBytes: 3.2 * 1024 ** 3, peak: 4.1 * 1024 ** 3, now: true, buckets: 9 },
   'defaultHybrid::archive-lake': { pqBytes: 0, peak: 1.4 * 1024 ** 3, now: false, buckets: 3 },
 };
 
@@ -68,7 +68,7 @@ const DEMO_ROUTES = [
   { route: 'firewall-archive', group: 'default', eps: 240, Bps: 380_000, silentSeconds: 3.4 * 3600 },
   { route: 'metrics-to-prometheus', group: 'defaultHybrid', eps: 900, Bps: 120_000 },
   { route: 'win-events', group: 'Windows_Fleet', eps: 310, Bps: 240_000, silentSeconds: 75 * 60 },
-  { route: 'nessus-scans', group: 'tenable', eps: 45, Bps: 90_000 },
+  { route: 'nessus-scans', group: 'security-tools', eps: 45, Bps: 90_000 },
   { route: 'linux-journald', group: 'Linux_Fleet', eps: 150, Bps: 60_000 },
 ];
 

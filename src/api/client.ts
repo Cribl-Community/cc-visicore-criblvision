@@ -140,7 +140,6 @@ interface Fixtures {
   groups: { items: Group[] };
   workers: { items: WorkerNode[] };
   systemInfo: { items: SystemInfo[] };
-  health: unknown;
   licenseUsage: { items: LicenseUsageDay[] };
   throughputAll: MetricRow[];
   droppedAll: MetricRow[];
