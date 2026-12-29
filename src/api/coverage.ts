@@ -1,5 +1,5 @@
 import type { Group } from './types';
-import { apiGet, fetchNodeCount, fetchNodes, getGroups, IS_DEMO, runSearch } from './client';
+import { api, apiGet, fetchNodeCount, fetchNodes, getGroups, IS_DEMO, requestError, runSearch } from './client';
 import { limitedFetch } from './limiter';
 import {
   buildCoverageQuery,
@@ -43,27 +43,6 @@ interface LookupItem {
   id: string;
 }
 
-async function checkedJson<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { accept: 'application/json' };
-  const init: RequestInit = { method, headers };
-  if (body !== undefined) {
-    headers['content-type'] = 'application/json';
-    init.body = JSON.stringify(body);
-  }
-  const response = await limitedFetch(API_URL + path, init);
-  if (!response.ok) {
-    let detail = '';
-    try {
-      detail = await response.text();
-    } catch {
-      detail = '';
-    }
-    throw new Error(method + ' ' + path + ' returned ' + response.status + (detail ? ': ' + detail : '.'));
-  }
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
-}
-
 export async function getCoverageGroups(): Promise<Group[]> {
   if (IS_DEMO) return demoCoverageGroups;
   const groups = await getGroups();
@@ -84,9 +63,7 @@ export async function uploadExpected(rows: ExpectedHost[]): Promise<number> {
       headers: { accept: 'application/json', 'content-type': 'text/csv' },
       body: toLookupCsv(chunks[index]),
     });
-    if (!upload.ok) {
-      throw new Error('PUT ' + LOOKUPS + ' returned ' + upload.status + ' ' + upload.statusText + '.');
-    }
+    if (!upload.ok) throw await requestError(upload);
 
     const fileInfo = (await upload.json()) as { filename?: string };
     if (!fileInfo.filename) throw new Error('Lookup upload did not return a temporary filename.');
@@ -94,14 +71,14 @@ export async function uploadExpected(rows: ExpectedHost[]): Promise<number> {
     const id = filename;
     const path = existingIds.has(id) ? LOOKUPS + '/' + encodeURIComponent(id) : LOOKUPS;
     const method = existingIds.has(id) ? 'PATCH' : 'POST';
-    await checkedJson(method, path, { id, fileInfo: { filename: fileInfo.filename } });
+    await api(method, path, { id, fileInfo: { filename: fileInfo.filename } });
     existingIds.add(id);
   }
 
   const stale = existing
     .filter((item) => coverageChunkNumber(item.id) > chunks.length)
     .map((item) => item.id);
-  await Promise.all(stale.map((id) => checkedJson('DELETE', LOOKUPS + '/' + encodeURIComponent(id))));
+  await Promise.all(stale.map((id) => api('DELETE', LOOKUPS + '/' + encodeURIComponent(id))));
   return chunks.length;
 }
 
