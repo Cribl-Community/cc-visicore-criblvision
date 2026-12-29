@@ -5,7 +5,7 @@ import { getCheckIns, getCoverageGroups, runCoverage, untilCancelled, type Cover
 import { getCurrentUser, IS_DEMO } from '../api/client';
 import { demoCoverageCsvText } from '../api/demo/coverage';
 import { CoverageProgress, type CoverageProgressState } from '../components/CoverageProgress';
-import { Card, Pager, StatTile } from '../components/ui';
+import { Card, ErrorBanner, Pager, StatTile } from '../components/ui';
 import { useAsync } from '../hooks/useAsync';
 import { useNow } from '../hooks/useNow';
 import {
@@ -347,7 +347,7 @@ export function Coverage() {
               : 'No file chosen and no stored list. Choose a CSV to run coverage.'}
           </div>
         )}
-        {fileError && <div className="error-banner" style={{ marginTop: 12 }}>{fileError}</div>}
+        {fileError && <ErrorBanner message={fileError} />}
         {expected && expected.duplicateKeyCount > 0 && (
           <div className="muted" style={{ marginTop: 10, fontSize: 12.5 }}>
             <strong>{formatCount(expected.duplicateKeyCount)} duplicate keys</strong>
@@ -365,9 +365,7 @@ export function Coverage() {
           </div>
         )}
         {expected && expected.unknownGroupCount > 0 && (
-          <div className="error-banner" style={{ marginTop: 10 }}>
-            CSV group values not found in Leader groups: {expected.unknownGroups.join(', ')}
-          </div>
+          <ErrorBanner warning message={`CSV group values not found in Leader groups: ${expected.unknownGroups.join(', ')}`} />
         )}
       </Card>
 
@@ -430,7 +428,7 @@ export function Coverage() {
           </button>
           {groupsLoading && <span className="muted">Loading groups…</span>}
         </div>
-        {groupsError && <div className="error-banner">{groupsError}</div>}
+        {groupsError && <ErrorBanner message={groupsError} />}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '8px 16px' }}>
           {visibleGroups.map((group) => (
             <label key={group.id} className="muted" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -470,7 +468,7 @@ export function Coverage() {
           {settings.groups.length === 0 && <span className="muted">Select at least one group or fleet.</span>}
           {IS_DEMO && <span className="demo-badge">Generic demo data</span>}
         </div>
-        {runError && <div className="error-banner" style={{ marginTop: 12 }}>{runError}</div>}
+        {runError && <ErrorBanner message={runError} />}
       </Card>
 
       {lastRun && (

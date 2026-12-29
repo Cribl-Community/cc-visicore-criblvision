@@ -463,8 +463,8 @@ export function Loading({ height = 200 }: { height?: number }) {
   );
 }
 
-export function ErrorBanner({ message }: { message: string }) {
-  return <div className="error-banner">⚠ {message}</div>;
+export function ErrorBanner({ message, warning }: { message: string; warning?: boolean }) {
+  return <div className={`error-banner${warning ? ' warning' : ''}`}>⚠ {message}</div>;
 }
 
 // ---- Key/value list -----------------------------------------------------

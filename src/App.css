@@ -714,6 +714,14 @@ table.data tbody tr:last-child td {
   font-size: 13px;
   font-weight: 500;
 }
+.error-banner.warning {
+  background: var(--warning-dim);
+  border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+  color: var(--warning);
+}
+.card > .error-banner {
+  margin-block: 12px;
+}
 .pill-tabs {
   display: inline-flex;
   background: var(--surface-2);

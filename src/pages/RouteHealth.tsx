@@ -5,7 +5,7 @@ import { getRouteSeries, streamLink } from '../api/client';
 import type { MetricRow } from '../api/types';
 import { analyzeRoutes, type RouteHealth as RouteRow } from '../lib/routeHealth';
 import { usePref } from '../lib/prefs';
-import { Card, StatTile, HealthBadge } from '../components/ui';
+import { Card, StatTile, ErrorBanner, HealthBadge } from '../components/ui';
 import { formatBytes, formatCount, formatDuration, timeAgo } from '../lib/format';
 import { useNow } from '../hooks/useNow';
 
@@ -108,11 +108,10 @@ export function RouteHealthPage() {
       </div>
 
       {windowTooShort && (
-        <div className="error-banner" style={{ marginBottom: 14 }}>
-          ⚠ The lookback window ({lookbackLabel}) is not longer than the stall
-          threshold ({formatDuration(stallSeconds)}), so stalled routes can't be detected — pick a
-          longer time range or a shorter threshold.
-        </div>
+        <ErrorBanner
+          warning
+          message={`The lookback window (${lookbackLabel}) is not longer than the stall threshold (${formatDuration(stallSeconds)}), so stalled routes can't be detected — pick a longer time range or a shorter threshold.`}
+        />
       )}
 
       <Card
