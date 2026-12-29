@@ -3,7 +3,7 @@ import { useApp } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
 import { getRouteSeries, getPipelineSeries } from '../api/client';
 import type { MetricRow } from '../api/types';
-import { Card, StatTile, Loading, ErrorBanner, SearchSelect } from '../components/ui';
+import { Card, StatTile, SearchSelect } from '../components/ui';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { sumAlias, sumPointsByBucket } from '../lib/metrics';
 import { formatBytes, formatCount, formatPct, reductionPct } from '../lib/format';
@@ -121,18 +121,19 @@ export function RoutePipelineReductions() {
       <div className="grid grid-4">
         {isRoute && (
           <>
-            <StatTile label="Bytes In" value={formatBytes(bytesIn)} accent="var(--series-in)" />
-            <StatTile label="Bytes Out" value={formatBytes(bytesOut)} accent="var(--series-out)" />
+            <StatTile label="Bytes In" load={series} value={formatBytes(bytesIn)} accent="var(--series-in)" />
+            <StatTile label="Bytes Out" load={series} value={formatBytes(bytesOut)} accent="var(--series-out)" />
           </>
         )}
-        <StatTile label="Events In" value={formatCount(eventsIn)} accent="var(--series-in)" />
-        <StatTile label="Events Out" value={formatCount(eventsOut)} accent="var(--series-out)" />
+        <StatTile label="Events In" load={series} value={formatCount(eventsIn)} accent="var(--series-in)" />
+        <StatTile label="Events Out" load={series} value={formatCount(eventsOut)} accent="var(--series-out)" />
       </div>
 
       <div className="grid grid-2">
         {isRoute && (
           <StatTile
             label="Bytes Reduced"
+            load={series}
             value={formatBytes(bytesIn - bytesOut)}
             accent={bytesIn - bytesOut >= 0 ? 'var(--good)' : 'var(--critical)'}
             foot={<span>{formatPct(reductionPct(bytesIn, bytesOut))}</span>}
@@ -140,6 +141,7 @@ export function RoutePipelineReductions() {
         )}
         <StatTile
           label="Events Reduced"
+          load={series}
           value={formatCount(eventsIn - eventsOut)}
           accent={eventsIn - eventsOut >= 0 ? 'var(--good)' : 'var(--critical)'}
           foot={<span>{formatPct(reductionPct(eventsIn, eventsOut))}</span>}
@@ -147,47 +149,33 @@ export function RoutePipelineReductions() {
       </div>
 
       {isRoute && (
-        <Card title="Bytes I/O Over Time" note={range.label}>
-          {series.loading && !series.data ? (
-            <Loading height={260} />
-          ) : series.error ? (
-            <ErrorBanner message={series.error} />
-          ) : (
-            <TimeSeriesChart
-              height={260}
-              valueFormat={formatBytes}
-              dateAxis={dateAxis}
-              series={[
-                { name: 'Bytes In', color: 'var(--series-in)', points: sumPointsByBucket(rows, 'bytesIn') },
-                { name: 'Bytes Out', color: 'var(--series-out)', points: sumPointsByBucket(rows, 'bytesOut') },
-              ]}
-            />
-          )}
+        <Card title="Bytes I/O Over Time" note={range.label} load={series}>
+          <TimeSeriesChart
+            height={260}
+            valueFormat={formatBytes}
+            dateAxis={dateAxis}
+            series={[
+              { name: 'Bytes In', color: 'var(--series-in)', points: sumPointsByBucket(rows, 'bytesIn') },
+              { name: 'Bytes Out', color: 'var(--series-out)', points: sumPointsByBucket(rows, 'bytesOut') },
+            ]}
+          />
         </Card>
       )}
 
-      <Card title="Events I/O Over Time" note={range.label}>
-        {series.loading && !series.data ? (
-          <Loading height={260} />
-        ) : series.error ? (
-          <ErrorBanner message={series.error} />
-        ) : (
-          <TimeSeriesChart
-            height={260}
-            valueFormat={formatCount}
-            dateAxis={dateAxis}
-            series={[
-              { name: 'Events In', color: 'var(--series-in)', points: sumPointsByBucket(rows, 'eventsIn') },
-              { name: 'Events Out', color: 'var(--series-out)', points: sumPointsByBucket(rows, 'eventsOut') },
-            ]}
-          />
-        )}
+      <Card title="Events I/O Over Time" note={range.label} load={series}>
+        <TimeSeriesChart
+          height={260}
+          valueFormat={formatCount}
+          dateAxis={dateAxis}
+          series={[
+            { name: 'Events In', color: 'var(--series-in)', points: sumPointsByBucket(rows, 'eventsIn') },
+            { name: 'Events Out', color: 'var(--series-out)', points: sumPointsByBucket(rows, 'eventsOut') },
+          ]}
+        />
       </Card>
 
-      <Card title={`Breakdown of I/O by ${entityLabel}`} note={range.label}>
-        {series.loading && !series.data ? (
-          <Loading height={200} />
-        ) : breakdown.length === 0 ? (
+      <Card title={`Breakdown of I/O by ${entityLabel}`} note={range.label} load={series}>
+        {breakdown.length === 0 ? (
           <div className="center-state" style={{ height: 120 }}>No data in this window</div>
         ) : (
           <div className="table-wrap">

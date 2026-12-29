@@ -178,6 +178,7 @@ export function Jobs() {
       <div className="grid grid-4">
         <StatTile
           label="Job Runs"
+          load={jobs}
           value={String(rows.length)}
           accent="var(--accent)"
           active={filter === 'all'}
@@ -185,6 +186,7 @@ export function Jobs() {
         />
         <StatTile
           label="Failed"
+          load={jobs}
           value={String(failed.length)}
           accent={failed.length > 0 ? 'var(--critical)' : 'var(--good)'}
           foot={failed.length > 0 ? <span>needs attention</span> : <span>all clean</span>}
@@ -193,6 +195,7 @@ export function Jobs() {
         />
         <StatTile
           label="In Flight"
+          load={jobs}
           value={String(running.length)}
           accent="var(--series-in)"
           active={filter === 'running'}
@@ -200,6 +203,7 @@ export function Jobs() {
         />
         <StatTile
           label="Events Collected"
+          load={jobs}
           value={formatCount(totalCollected)}
           accent="var(--series-out)"
         />
@@ -207,6 +211,7 @@ export function Jobs() {
 
       <Card
         title="Collection Jobs"
+        load={jobs}
         right={
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <div className="pill-tabs">
@@ -230,12 +235,7 @@ export function Jobs() {
           </div>
         }
       >
-        {jobs.loading && !jobs.data ? (
-          <Loading />
-        ) : jobs.error ? (
-          <ErrorBanner message={jobs.error} />
-        ) : (
-          <div className="table-wrap">
+        <div className="table-wrap">
             <table className="data">
               <thead>
                 <tr>
@@ -323,8 +323,7 @@ export function Jobs() {
                 )}
               </tbody>
             </table>
-          </div>
-        )}
+        </div>
       </Card>
     </>
   );

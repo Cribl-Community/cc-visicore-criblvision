@@ -110,14 +110,15 @@ export function Nodes() {
 
   const totalNodes = counts.data?.total;
   const healthy = counts.data?.healthy;
-  const versions = loaded?.versions.all;
+  const versions = fleetLoad.data?.versions.all;
   // Worker processes can only be added up when every node is loaded.
+  const lastNodes = fleetLoad.data?.nodes;
   const totalWP = useMemo(() => {
-    if (!fleetNodes || !fleetIsWhole(fleetNodes)) return null;
+    if (!lastNodes || !fleetIsWhole(lastNodes)) return null;
     let sum = 0;
-    for (const g of fleetNodes.loaded.values()) for (const w of g.nodes) sum += w.workerProcesses ?? 0;
+    for (const g of lastNodes.loaded.values()) for (const w of g.nodes) sum += w.workerProcesses ?? 0;
     return sum;
-  }, [fleetNodes]);
+  }, [lastNodes]);
   const now = useNow();
   const leader = sys.data;
 
@@ -149,9 +150,10 @@ export function Nodes() {
   return (
     <>
       <div className="grid grid-4">
-        <StatTile label="Nodes" value={totalNodes?.toLocaleString() ?? '—'} accent="var(--accent)" />
+        <StatTile label="Nodes" load={counts} value={totalNodes?.toLocaleString() ?? '—'} accent="var(--accent)" />
         <StatTile
           label="Healthy"
+          load={counts}
           value={
             totalNodes !== undefined && healthy !== undefined
               ? `${healthy.toLocaleString()}/${totalNodes.toLocaleString()}`
@@ -161,12 +163,14 @@ export function Nodes() {
         />
         <StatTile
           label="Worker Processes"
+          load={fleetLoad}
           value={totalWP?.toLocaleString() ?? '—'}
           accent="var(--series-in)"
-          foot={fleetNodes && totalWP === null ? <span>not added up for large groups</span> : undefined}
+          foot={totalWP === null ? <span>not added up for large groups</span> : undefined}
         />
         <StatTile
           label="Versions"
+          load={fleetLoad}
           value={versions ? `${versions.versions.length}${versions.more ? '+' : ''}` : '—'}
           accent={versions && versions.versions.length > 1 ? 'var(--warning)' : 'var(--good)'}
           foot={
@@ -206,17 +210,14 @@ export function Nodes() {
 
       <Card
         title="Config & Version Drift"
+        load={{ ...fleetLoad, data: loaded }}
         note={
           driftingGroups.length > 0
             ? `${driftingGroups.length} group${driftingGroups.length === 1 ? '' : 's'} drifting`
             : 'all groups aligned'
         }
       >
-        {fleetLoad.loading && !loaded ? (
-          <Loading height={120} />
-        ) : !loaded ? (
-          <ErrorBanner message={fleetLoad.error ?? 'Could not load nodes'} />
-        ) : drift.length === 0 ? (
+        {drift.length === 0 ? (
           <div className="center-state">No groups with connected nodes for this selection</div>
         ) : (
           <div className="table-wrap">
