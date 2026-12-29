@@ -315,7 +315,7 @@ export function Coverage() {
   return (
     <>
       {progress && <CoverageProgress progress={progress} onCancel={() => runAbort.current?.abort()} />}
-      <Card title="Expected host list" note={fileName || (storedList ? 'Stored list' : 'CSV required')}>
+      <Card title="Expected Host List" note={fileName || (storedList ? 'Stored list' : 'CSV required')}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 18 }}>
           <label>
             <span className="control-label">CSV file</span>
@@ -369,7 +369,7 @@ export function Coverage() {
         )}
       </Card>
 
-      <Card title="Coverage settings">
+      <Card title="Coverage Settings">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 18 }}>
           <label>
             <span className="control-label">Host field</span>
@@ -400,7 +400,7 @@ export function Coverage() {
         </div>
       </Card>
 
-      <Card title="Groups and fleets" note={settings.groups.length + ' selected'}>
+      <Card title="Groups and Fleets" note={settings.groups.length + ' selected'}>
         <label style={{ maxWidth: 420 }}>
           <span className="control-label">Filter groups</span>
           <input
@@ -457,7 +457,7 @@ export function Coverage() {
         )}
       </Card>
 
-      <Card title="Run coverage">
+      <Card title="Run Coverage">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <button className="btn btn-primary" disabled={!canRun} onClick={() => void performRun(expected, settings, fileName)}>
             Run coverage
@@ -518,7 +518,7 @@ export function Coverage() {
 
       {runData && summary && (
         <>
-          <Card title="Search results" note={formatCount(summary.searchRows) + ' rows → ' + formatCount(summary.distinctHosts) + ' distinct hosts'}>
+          <Card title="Search Results" note={formatCount(summary.searchRows) + ' rows → ' + formatCount(summary.distinctHosts) + ' distinct hosts'}>
             <div className="muted" style={{ fontSize: 12.5 }}>
               The search returned {formatCount(summary.distinctHosts)} hosts: {formatCount(summary.found)} are in the expected list and{' '}
               {formatCount(summary.unexpectedCount)} are not.
@@ -619,7 +619,7 @@ export function Coverage() {
             </div>
           </Card>
 
-          <Card title="Missing hosts" note={formatCount(summary.missingHosts.length) + ' missing'}>
+          <Card title="Missing Hosts" note={formatCount(summary.missingHosts.length) + ' missing'}>
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
               <label style={{ flex: '1 1 260px', maxWidth: 420 }}>
                 <span className="control-label">Filter missing hosts</span>
@@ -700,7 +700,7 @@ export function Coverage() {
             )}
           </Card>
 
-          <Card title="Sent data but not expected" note={formatCount(summary.unexpectedCount) + ' hosts'}>
+          <Card title="Sent Data but Not Expected" note={formatCount(summary.unexpectedCount) + ' hosts'}>
             <div className="mono" style={{ overflowWrap: 'anywhere' }}>
               {summary.unexpectedHosts.map((host) => host.host).join(', ') || 'No unexpected hosts.'}
             </div>
