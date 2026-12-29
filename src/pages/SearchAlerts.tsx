@@ -55,6 +55,7 @@ import {
 } from '../lib/webhookTargets';
 import { isTestSearch, sweepTestSearches, testNotificationTarget } from '../lib/targetTest';
 import { Card, StatTile, ErrorBanner } from '../components/ui';
+import { openDialog, pressable } from '../lib/dom';
 
 const templateById = new Map(ALERT_CATALOG.map((t) => [t.id, t]));
 
@@ -373,11 +374,6 @@ function Switch({
       <span className="switch-label">{label}</span>
     </button>
   );
-}
-
-/** Ignore row clicks that land on a control inside the row. */
-function isControl(target: EventTarget): boolean {
-  return target instanceof Element && !!target.closest('button, select, input, a, textarea, label');
 }
 
 /** Look-back and schedule, with a preset picker next to the raw cron. */
@@ -1552,7 +1548,7 @@ export function SearchAlerts() {
                           </td>
                         </tr>
                       )}
-                      <tr className="row-expandable" onClick={(e) => !isControl(e.target) && toggleOpen(key)}>
+                      <tr className="row-expandable" aria-expanded={isOpen} {...pressable(() => toggleOpen(key))}>
                         <td>
                           {live ? (
                             <PrioritySelect
@@ -1711,7 +1707,7 @@ export function SearchAlerts() {
                   const isOpen = open.has(key);
                   return (
                     <Fragment key={s.id}>
-                      <tr className="row-expandable" onClick={(e) => !isControl(e.target) && toggleOpen(key)}>
+                      <tr className="row-expandable" aria-expanded={isOpen} {...pressable(() => toggleOpen(key))}>
                         <td>
                           <PrioritySelect
                             value={priorityOf(s.name)}

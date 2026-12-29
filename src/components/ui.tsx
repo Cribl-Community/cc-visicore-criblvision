@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Health } from '../api/types';
 import type { AsyncState } from '../hooks/useAsync';
+import { pressable } from '../lib/dom';
 import { normHealth } from '../lib/metrics';
 
 type Load = AsyncState<unknown>;
@@ -64,15 +65,8 @@ export function StatTile({
   const { value, unit, foot, delta, accent } = load && !load.data ? { value: '—' } : result;
   const toggle = onClick && {
     role: 'button',
-    tabIndex: 0,
     'aria-pressed': !!active,
-    onClick,
-    onKeyDown: (e: KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        onClick();
-      }
-    },
+    ...pressable(onClick),
   };
   return (
     <div className={`stat${onClick ? ' stat-clickable' : ''}${active ? ' active' : ''}`} {...toggle}>

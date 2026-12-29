@@ -10,6 +10,7 @@ import { useAsync } from '../hooks/useAsync';
 import { countHealth, type HealthCounts } from '../lib/metrics';
 import { diskPct, nodeHealthy, type FleetSummary, type GroupStatus, type GroupSummary } from '../lib/fleet';
 import { formatBytes, timeAgo } from '../lib/format';
+import { openDialog, pressable } from '../lib/dom';
 import { HealthBadge, Meter } from './ui';
 import { Sparkline } from './charts/Sparkline';
 import { useNow } from '../hooks/useNow';
@@ -137,14 +138,12 @@ const Honeycomb = memo(function Honeycomb({
             points={corners.map(([x, y]) => `${(cx + x).toFixed(1)},${(cy + y).toFixed(1)}`).join(' ')}
             fill={colorOf(node)}
             role="button"
-            tabIndex={0}
             aria-label={`Node ${nodeName(node)}`}
             onMouseEnter={(e) => onHover(node, e.currentTarget)}
             onMouseLeave={() => onHover(null)}
             onFocus={(e) => onHover(node, e.currentTarget)}
             onBlur={() => onHover(null)}
-            onClick={() => onSelect(node)}
-            onKeyDown={(e) => e.key === 'Enter' && onSelect(node)}
+            {...pressable(() => onSelect(node))}
           />
         );
       })}

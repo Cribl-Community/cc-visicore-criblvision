@@ -12,6 +12,7 @@ import {
 } from '../api/nodes';
 import { useNodePage, NODE_PAGE_SIZE } from '../hooks/useNodePage';
 import { Card, StatTile, Loading, ErrorBanner, HealthBadge, Meter, Pager } from '../components/ui';
+import { pressable } from '../lib/dom';
 import { Sparkline } from '../components/charts/Sparkline';
 import { HostMap, NodeDrawer } from '../components/FleetMap';
 import { diskPct, summarizeGroups } from '../lib/fleet';
@@ -346,7 +347,7 @@ export function Nodes() {
                 {nodes.map((w) => {
                   const disk = diskPct(w);
                   return (
-                    <tr key={w.id} className="row-expandable" onClick={() => setOpenNode(w)}>
+                    <tr key={w.id} className="row-expandable" {...pressable(() => setOpenNode(w))}>
                       <td className="id-cell">{w.info.hostname ?? w.id.slice(0, 14)}</td>
                       <td>
                         <span className="type-chip">{w.group}</span>

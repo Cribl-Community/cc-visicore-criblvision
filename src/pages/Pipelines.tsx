@@ -3,6 +3,7 @@ import { useApp } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
 import { getPipelineStats, streamLink, type PipelineStat } from '../api/client';
 import { Card, StatTile, BarList } from '../components/ui';
+import { pressable } from '../lib/dom';
 import { formatCount, formatPct } from '../lib/format';
 
 type SortKey = 'id' | 'group' | 'eventsIn' | 'eventsOut' | 'dropped' | 'errors' | 'dropPct';
@@ -59,7 +60,7 @@ export function Pipelines() {
     return (
       <th
         className={numeric ? 'num' : ''}
-        onClick={() => setSort((s) => ({ key, dir: s.key === key && s.dir === -1 ? 1 : -1 }))}
+        {...pressable(() => setSort((s) => ({ key, dir: s.key === key && s.dir === -1 ? 1 : -1 })))}
       >
         {label}
         {active && <span className="arrow">{sort.dir === -1 ? '▾' : '▴'}</span>}

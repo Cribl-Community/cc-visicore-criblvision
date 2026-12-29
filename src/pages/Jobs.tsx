@@ -4,6 +4,7 @@ import { useAsync } from '../hooks/useAsync';
 import { getJobs, getJobErrors, streamLink, type JobWithGroup } from '../api/client';
 import type { Health, JobError } from '../api/types';
 import { Card, StatTile, Loading, ErrorBanner, HealthBadge } from '../components/ui';
+import { pressable } from '../lib/dom';
 import { formatBytes, formatCount, formatTime, timeAgo } from '../lib/format';
 import { useNow } from '../hooks/useNow';
 
@@ -101,10 +102,7 @@ function JobDetail({ job }: { job: JobWithGroup }) {
                             {' '}
                             <button
                               className="btn btn-sm"
-                              onClick={(ev) => {
-                                ev.stopPropagation();
-                                setStackFor(stackFor === i ? null : i);
-                              }}
+                              onClick={() => setStackFor(stackFor === i ? null : i)}
                             >
                               {stackFor === i ? 'Hide stack' : 'Stack trace'}
                             </button>
@@ -262,7 +260,7 @@ export function Jobs() {
                   const isOpen = open.has(rowKey);
                   return (
                     <Fragment key={rowKey}>
-                    <tr className="row-expandable" onClick={() => toggle(rowKey)}>
+                    <tr className="row-expandable" aria-expanded={isOpen} {...pressable(() => toggle(rowKey))}>
                       <td className="id-cell" title={j.id}>
                         <span className={`row-caret ${isOpen ? 'open' : ''}`}>▶</span>
                         {collectorName(j)}
@@ -295,7 +293,6 @@ export function Jobs() {
                             href={streamLink('job', j.group)}
                             target="_top"
                             rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
                             style={{ textDecoration: 'none' }}
                           >
                             Open ↗

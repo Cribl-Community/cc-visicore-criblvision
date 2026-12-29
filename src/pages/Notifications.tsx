@@ -4,6 +4,7 @@ import { useAsync } from '../hooks/useAsync';
 import { getMessages, getSavedSearches } from '../api/client';
 import type { Severity, SystemMessage } from '../api/types';
 import { Card, StatTile } from '../components/ui';
+import { pressable } from '../lib/dom';
 import { IconChevron } from '../components/icons';
 import { timeAgo } from '../lib/format';
 import { alertLabel, alertNotifications } from '../lib/alertCatalog';
@@ -200,7 +201,7 @@ export function Notifications() {
               const isOpen = open.has(rowKey);
               return (
                 <div className="notif-row" key={rowKey}>
-                  <div className="notif-head" onClick={() => toggle(rowKey)}>
+                  <div className="notif-head" role="button" aria-expanded={isOpen} {...pressable(() => toggle(rowKey))}>
                     <IconChevron className={`notif-chevron ${isOpen ? 'open' : ''}`} />
                     <span className={`sev ${SEV_CLASS[sev]}`}>{SEV_LABEL[sev]}</span>
                     <span className="notif-title">{headline(m, alertNames)}</span>

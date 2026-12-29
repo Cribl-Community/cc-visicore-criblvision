@@ -3,6 +3,7 @@ import { useApp } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
 import { getCommitHistory, getCommitDetail, type CommitDetail, type DiffFileEntry } from '../api/client';
 import { Card, StatTile, Loading, ErrorBanner } from '../components/ui';
+import { pressable } from '../lib/dom';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { formatCount, formatTime, formatDate, timeAgo } from '../lib/format';
 import { countByBucket } from '../lib/metrics';
@@ -217,7 +218,7 @@ export function CommitAuditLog() {
                   const err = detailErrors.get(c.hash);
                   return (
                     <Fragment key={c.hash}>
-                      <tr className="row-expandable" onClick={() => toggle(c.hash)}>
+                      <tr className="row-expandable" aria-expanded={isOpen} {...pressable(() => toggle(c.hash))}>
                         <td className="muted">
                           <span className={`row-caret ${isOpen ? 'open' : ''}`}>▶</span>
                           {formatDate(c.date)} {formatTime(c.date)}

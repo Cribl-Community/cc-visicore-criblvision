@@ -15,6 +15,7 @@ import {
 import { getIOStatuses } from '../api/health';
 import type { SystemMessage } from '../api/types';
 import { Card, StatTile, ErrorBanner, HealthBadge } from '../components/ui';
+import { pressable } from '../lib/dom';
 import { GroupHealthList } from '../components/FleetMap';
 import { NodeHealthBar } from '../components/NodeHealthBar';
 import { countHealth, normHealth } from '../lib/metrics';
@@ -252,7 +253,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
     return (
       <th
         className={numeric ? 'num' : ''}
-        onClick={() => setSort((s) => ({ key, dir: s.key === key && s.dir === -1 ? 1 : -1 }))}
+        {...pressable(() => setSort((s) => ({ key, dir: s.key === key && s.dir === -1 ? 1 : -1 })))}
       >
         {label}
         {activeSort && <span className="arrow">{sort.dir === -1 ? '▾' : '▴'}</span>}
@@ -385,7 +386,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
                     const isOpen = open.has(rowKey);
                     return (
                       <Fragment key={rowKey}>
-                        <tr className="row-expandable" onClick={() => toggle(rowKey)}>
+                        <tr className="row-expandable" aria-expanded={isOpen} {...pressable(() => toggle(rowKey))}>
                           <td className="id-cell" title={r.id}>
                             <span className={`row-caret ${isOpen ? 'open' : ''}`}>▶</span>
                             {r.id}
@@ -507,7 +508,6 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
                                   href={streamLink(kind, r.group) || '#'}
                                   target="_top"
                                   rel="noreferrer"
-                                  onClick={(e) => e.stopPropagation()}
                                   style={{ textDecoration: 'none' }}
                                 >
                                   Open {isSource ? 'Source' : 'Destination'} in Cribl Stream ↗
