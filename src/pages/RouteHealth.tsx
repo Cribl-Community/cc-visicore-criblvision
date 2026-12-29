@@ -159,14 +159,14 @@ export function RouteHealthPage() {
             <table className="data">
               <thead>
                 <tr>
-                  <th>Route</th>
-                  <th>Group</th>
-                  <th>Status</th>
-                  <th className="num">Silent For</th>
-                  <th>Last Data</th>
-                  <th className="num">Events (window)</th>
-                  <th className="num">Bytes (window)</th>
-                  <th aria-label="Actions" />
+                  <th className="no-sort">Route</th>
+                  <th className="no-sort">Group</th>
+                  <th className="no-sort">Status</th>
+                  <th className="no-sort num">Silent For</th>
+                  <th className="no-sort">Last Data</th>
+                  <th className="no-sort num">Events (window)</th>
+                  <th className="no-sort num">Bytes (window)</th>
+                  <th className="no-sort" aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>

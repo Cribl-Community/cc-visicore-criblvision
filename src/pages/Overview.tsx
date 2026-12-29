@@ -327,8 +327,8 @@ export function Overview() {
                     <th className="no-sort">Host</th>
                     <th className="no-sort">Group</th>
                     <th className="no-sort">Status</th>
-                    <th className="no-sort">CPUs</th>
-                    <th className="no-sort">Memory</th>
+                    <th className="no-sort num">CPUs</th>
+                    <th className="no-sort num">Memory</th>
                     <th className="no-sort" style={{ width: 160 }}>
                       Disk
                     </th>
@@ -349,8 +349,8 @@ export function Overview() {
                             label={w.disconnected ? 'Disconnected' : w.status}
                           />
                         </td>
-                        <td className="mono">{w.info.cpus ?? '—'}</td>
-                        <td className="mono">{w.info.totalmem ? formatBytes(w.info.totalmem) : '—'}</td>
+                        <td className="num">{w.info.cpus ?? '—'}</td>
+                        <td className="num">{w.info.totalmem ? formatBytes(w.info.totalmem) : '—'}</td>
                         <td>
                           <Meter pct={diskPct(w) ?? 0} />
                         </td>
