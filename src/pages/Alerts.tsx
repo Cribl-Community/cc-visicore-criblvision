@@ -270,7 +270,8 @@ function StreamAlerts() {
                   {rows.length === 0 && (
                     <tr>
                       <td colSpan={6} className="muted" style={{ textAlign: 'center', padding: 24 }}>
-                        No alerts configured yet — create one on the right.
+                        {alerts.data?.length ? 'No alerts in this group' : 'No alerts configured yet'} — create one on
+                        the right.
                       </td>
                     </tr>
                   )}
