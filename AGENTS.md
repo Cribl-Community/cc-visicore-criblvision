@@ -8,6 +8,8 @@ These rules are for this app. Cribl's own developer guide follows them.
 - Load data with `useAsync`, and pass its result as `load` to every `Card` and `StatTile` that shows it. They handle the first load, refreshes and errors, so a page needs no loading code of its own.
 - Old numbers stay on screen until new ones arrive, even when a load fails.
 - Write errors for a Cribl administrator: what happened, and what to do next. Technical details go to the browser console.
+- Give a row or heading that reacts to a click `{...pressable(action)}` from `src/lib/dom.ts`, so Enter and Space work too. A row that opens also gets `aria-expanded`.
+- Pop-ups are `<dialog className="modal" ref={openDialog} onClose={…}>`. The browser handles Escape, focus and the backdrop. Add `closedby="any"` when a click outside may close it.
 
 ## Theme
 
