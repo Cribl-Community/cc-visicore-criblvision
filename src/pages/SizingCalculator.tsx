@@ -118,15 +118,13 @@ export function SizingCalculator() {
 
           <div className="filter-group">
             <span className="control-label">CPU Speed</span>
-            <div className="control">
-              <select className="select" value={cpuSpeed} onChange={(e) => setCpuSpeed(Number(e.target.value))}>
-                {CPU_SPEEDS.map((s) => (
-                  <option key={s} value={s}>
-                    {s.toFixed(1)} GHz
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select className="select" value={cpuSpeed} onChange={(e) => setCpuSpeed(Number(e.target.value))}>
+              {CPU_SPEEDS.map((s) => (
+                <option key={s} value={s}>
+                  {s.toFixed(1)} GHz
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="filter-group">

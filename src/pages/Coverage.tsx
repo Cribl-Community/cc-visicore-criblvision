@@ -329,7 +329,7 @@ export function Coverage() {
           </label>
           <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
             <div>Required header: host. Optional headers: group, category. Header names ignore case.</div>
-            <pre style={{ margin: '7px 0 0', whiteSpace: 'pre-wrap', fontFamily: 'var(--mono)' }}>
+            <pre style={{ margin: '7px 0 0', whiteSpace: 'pre-wrap' }}>
               {'host,group,category\nHOST0001,WS-FLEET-A,WEB\nHOST0002,WS-FLEET-A,API'}
             </pre>
           </div>

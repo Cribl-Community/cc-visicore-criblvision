@@ -53,21 +53,19 @@ export function NodePicker({
 
   return (
     <div className="node-picker">
-      <div className="control">
-        <select
-          className="select"
-          value={value?.id ?? ''}
-          onChange={(e) => onChange(options.find((w) => w.id === e.target.value) ?? null)}
-          disabled={options.length === 0}
-        >
-          {options.length === 0 && <option value="">No nodes</option>}
-          {options.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.info.hostname ?? w.id}
-            </option>
-          ))}
-        </select>
-      </div>
+      <select
+        className="select"
+        value={value?.id ?? ''}
+        onChange={(e) => onChange(options.find((w) => w.id === e.target.value) ?? null)}
+        disabled={options.length === 0}
+      >
+        {options.length === 0 && <option value="">No nodes</option>}
+        {options.map((w) => (
+          <option key={w.id} value={w.id}>
+            {w.info.hostname ?? w.id}
+          </option>
+        ))}
+      </select>
       {(search !== '' || total > listed.length) && (
         <input
           className="select"

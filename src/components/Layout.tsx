@@ -155,38 +155,34 @@ export function Layout() {
           <div className="topbar-spacer" />
           {IS_DEMO && <span className="demo-badge">DEMO DATA</span>}
 
-          <div className="control">
-            <select
-              className="select"
-              value={group}
-              onChange={(e) => setGroup(e.target.value)}
-              disabled={!usesGroup}
-              aria-label="Worker group"
-            >
-              <option value="all">All groups</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.id} {g.type === 'edge' ? '(edge)' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            className="select"
+            value={group}
+            onChange={(e) => setGroup(e.target.value)}
+            disabled={!usesGroup}
+            aria-label="Worker group"
+          >
+            <option value="all">All groups</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.id} {g.type === 'edge' ? '(edge)' : ''}
+              </option>
+            ))}
+          </select>
 
-          <div className="control">
-            <select
-              className="select"
-              value={range.id}
-              onChange={(e) => setRangeId(e.target.value)}
-              disabled={!usesRange}
-              aria-label="Time range"
-            >
-              {TIME_RANGES.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            className="select"
+            value={range.id}
+            onChange={(e) => setRangeId(e.target.value)}
+            disabled={!usesRange}
+            aria-label="Time range"
+          >
+            {TIME_RANGES.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+          </select>
 
           <button className="btn" onClick={refresh} title="Refresh now">
             <IconRefresh key={tick} />

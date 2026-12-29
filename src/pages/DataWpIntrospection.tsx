@@ -159,15 +159,13 @@ export function DataWpIntrospection() {
 
           <div className="filter-group">
             <span className="control-label">Series Limit</span>
-            <div className="control">
-              <select className="select" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
-                {LIMIT_OPTIONS.map((n) => (
-                  <option key={n} value={n}>
-                    Top {n}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select className="select" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
+              {LIMIT_OPTIONS.map((n) => (
+                <option key={n} value={n}>
+                  Top {n}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="filter-group grow">
