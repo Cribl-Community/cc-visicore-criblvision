@@ -208,6 +208,7 @@ function IOHealth({ counts, failed }: { counts: HealthCounts; failed: boolean })
   if (failed) return <span className="muted">Could not load</span>;
   if (counts.total === 0) return <span className="muted">—</span>;
   return (
+        {counts.Yellow > 0 && <Flag color="var(--warning)">{counts.Yellow} warning</Flag>}
     <div className="hm-io">
       <StackBar counts={counts} />
       <span className="hm-io-text">
@@ -476,7 +477,13 @@ export function GroupHealthList({
             </span>
             <StackBar counts={g.counts} />
             <span className="group-row-count">
-              {g.counts.Red > 0 ? <Flag color="var(--critical)">{g.counts.Red} unhealthy</Flag> : `${g.counts.total} ok`}
+              {g.counts.Red > 0 ? (
+                <Flag color="var(--critical)">{g.counts.Red} unhealthy</Flag>
+              ) : g.counts.Yellow > 0 ? (
+                <Flag color="var(--warning)">{g.counts.Yellow} warning</Flag>
+              ) : (
+                `${g.counts.Green} ok`
+              )}
             </span>
           </button>
         );
