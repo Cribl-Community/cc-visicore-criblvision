@@ -186,7 +186,6 @@ export function Overview() {
             }`,
             dir: reduction > 0 ? 'up' : reduction < 0 ? 'down' : 'flat',
           }}
-          foot={<span>in → out, this window</span>}
           onClick={() => navigate('/route-pipeline-reductions')}
         />
         <StatTile
