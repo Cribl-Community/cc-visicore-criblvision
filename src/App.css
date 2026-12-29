@@ -1334,7 +1334,7 @@ button.multi-option {
 }
 .group-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(50px, 1fr) auto;
+  grid-template-columns: minmax(0, 2fr) minmax(50px, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 7px 8px;
