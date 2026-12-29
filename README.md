@@ -93,7 +93,7 @@ needed. Alerts are opt-in: nothing is created in your workspace until you enable
 Across pages, select a group and time range or refresh on demand. A choice the page
 does not use is grayed out. Choose 1h, 6h,
 24h, or 7d; new users start at 1h. The app refreshes 30 seconds after activity
-stops, while hidden tabs wait until visible again. Route Health always covers at
+stops, while hidden tabs wait until visible again. Routes always covers at
 least two hours; Data Value uses billing days. Coverage uses the
 selected time range, has its own group selection, and runs only when you ask.
 To check a week or a month of hosts, see

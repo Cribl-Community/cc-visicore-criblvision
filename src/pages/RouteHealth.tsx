@@ -115,7 +115,7 @@ export function RouteHealthPage() {
       )}
 
       <Card
-        title="Route Health"
+        title="Routes"
         load={raw}
         right={
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
