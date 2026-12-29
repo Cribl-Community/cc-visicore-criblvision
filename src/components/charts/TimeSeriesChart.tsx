@@ -27,15 +27,15 @@ function niceMax(v: number): number {
   if (v <= 0) return 1;
   const pow = Math.pow(10, Math.floor(Math.log10(v)));
   const n = v / pow;
-  const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
-  return step * pow;
+  return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].find((step) => n <= step)! * pow;
 }
 
 export function TimeSeriesChart({
   series,
   height = 220,
   valueFormat,
-  area = true,
+  // The fills of many series overlap into one muddy band.
+  area = series.length <= 3,
   dateAxis = false,
 }: Props) {
   const holderRef = useRef<HTMLDivElement>(null);
