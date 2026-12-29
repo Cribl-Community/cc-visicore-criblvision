@@ -478,7 +478,7 @@ export function GroupHealthList({
               ) : g.counts.Yellow > 0 ? (
                 <Flag color="var(--warning)">{g.counts.Yellow} warning</Flag>
               ) : (
-                `${g.counts.Green} ok`
+                `${g.counts.Green} healthy`
               )}
             </span>
           </button>

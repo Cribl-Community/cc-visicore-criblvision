@@ -125,7 +125,7 @@ export function Throughput() {
             valueFormat={formatCount}
             dateAxis={dateAxis}
             series={[
-              { name: 'Dropped', color: 'var(--series-drop)', points: toPoints(dropRows, 'dropped') },
+              { name: 'Dropped', color: 'var(--warning)', points: toPoints(dropRows, 'dropped') },
             ]}
           />
         </Card>
