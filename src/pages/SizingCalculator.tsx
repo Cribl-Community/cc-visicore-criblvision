@@ -3,7 +3,7 @@ import { useApp } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
 import { getNodeThroughput, getWorkerProcessRows } from '../api/client';
 import type { WorkerNode } from '../api/types';
-import { Card, StatTile, Loading, ErrorBanner } from '../components/ui';
+import { Card, StatTile } from '../components/ui';
 import { NodePicker } from '../components/NodePicker';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { splitToSeries } from '../lib/metrics';
@@ -173,34 +173,27 @@ export function SizingCalculator() {
         />
         <StatTile
           label="Estimated Processes Required"
+          load={throughput}
           value={formatCount(estimatedWpRequired)}
           accent={undersized ? 'var(--critical)' : 'var(--good)'}
           foot={<span>{undersized ? `undersized — have ${wpCount}` : `have ${wpCount}, adequate`}</span>}
         />
       </div>
 
-      <Card title="Total Throughput (In + Out)" note={`${selectedNode?.info.hostname ?? nodeId ?? '—'} · ${range.label}`}>
-        {throughput.loading && !throughput.data ? (
-          <Loading height={260} />
-        ) : throughput.error ? (
-          <ErrorBanner message={throughput.error} />
-        ) : (
-          <TimeSeriesChart
-            height={260}
-            valueFormat={formatBytes}
-            dateAxis={dateAxis}
-            series={[
-              { name: 'Bytes In', color: 'var(--series-in)', points: (throughput.data ?? []).map((p) => ({ t: p.t, v: p.inBytes })) },
-              { name: 'Bytes Out', color: 'var(--series-out)', points: (throughput.data ?? []).map((p) => ({ t: p.t, v: p.outBytes })) },
-            ]}
-          />
-        )}
+      <Card title="Total Throughput (In + Out)" note={`${selectedNode?.info.hostname ?? nodeId ?? '—'} · ${range.label}`} load={throughput}>
+        <TimeSeriesChart
+          height={260}
+          valueFormat={formatBytes}
+          dateAxis={dateAxis}
+          series={[
+            { name: 'Bytes In', color: 'var(--series-in)', points: (throughput.data ?? []).map((p) => ({ t: p.t, v: p.inBytes })) },
+            { name: 'Bytes Out', color: 'var(--series-out)', points: (throughput.data ?? []).map((p) => ({ t: p.t, v: p.outBytes })) },
+          ]}
+        />
       </Card>
 
-      <Card title="Estimated Worker Processes Required, by Day" note="daily throughput vs. this node's per-vCPU capacity">
-        {throughput.loading && !throughput.data ? (
-          <Loading height={160} />
-        ) : dailyTable.length === 0 ? (
+      <Card title="Estimated Worker Processes Required, by Day" note="daily throughput vs. this node's per-vCPU capacity" load={throughput}>
+        {dailyTable.length === 0 ? (
           <div className="center-state" style={{ height: 120 }}>No data in this window</div>
         ) : (
           <div className="table-wrap">
@@ -233,12 +226,9 @@ export function SizingCalculator() {
       <Card
         title="Time ≥90% CPU by Worker Process"
         note={`percentage of samples at or above ${CPU_HOT_THRESHOLD}% CPU — high across the board suggests upsizing`}
+        load={wpRows}
       >
-        {wpRows.loading && !wpRows.data ? (
-          <Loading height={160} />
-        ) : wpRows.error ? (
-          <ErrorBanner message={wpRows.error} />
-        ) : cpuHotTable.length === 0 ? (
+        {cpuHotTable.length === 0 ? (
           <div className="center-state" style={{ height: 120 }}>No data in this window</div>
         ) : (
           <div className="table-wrap">

@@ -14,7 +14,7 @@ import {
 } from '../api/client';
 import { getIOStatuses } from '../api/health';
 import type { SystemMessage } from '../api/types';
-import { Card, StatTile, Loading, ErrorBanner, HealthBadge } from '../components/ui';
+import { Card, StatTile, ErrorBanner, HealthBadge } from '../components/ui';
 import { GroupHealthList } from '../components/FleetMap';
 import { NodeHealthBar } from '../components/NodeHealthBar';
 import { countHealth, normHealth } from '../lib/metrics';
@@ -270,6 +270,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
       <div className="grid grid-4">
         <StatTile
           label={`Total ${isSource ? 'Sources' : 'Destinations'}`}
+          load={status}
           value={String(counts.total)}
           accent="var(--accent)"
           active={filter === 'all'}
@@ -277,6 +278,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
         />
         <StatTile
           label="Healthy"
+          load={status}
           value={String(counts.Green)}
           accent="var(--good)"
           active={filter === 'Green'}
@@ -284,6 +286,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
         />
         <StatTile
           label="Unhealthy"
+          load={status}
           value={String(counts.Red)}
           accent={counts.Red > 0 ? 'var(--critical)' : 'var(--good)'}
           foot={counts.Yellow > 0 ? <span>{counts.Yellow} warning</span> : undefined}
@@ -292,6 +295,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
         />
         <StatTile
           label="Backpressured"
+          load={pqStats}
           value={String(bpNow)}
           accent={bpNow > 0 ? 'var(--critical)' : 'var(--good)'}
           active={filter === 'bp'}
@@ -317,22 +321,19 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
       )}
 
       <div className="grid grid-3">
-        <Card title="Health by Worker Group" note="click to focus">
-          {status.loading && !status.data ? (
-            <Loading height={150} />
-          ) : (
-            <GroupHealthList
-              rows={rows}
-              noun={isSource ? 'sources' : 'destinations'}
-              nodeCounts={nodeCounts}
-              selected={group}
-              onSelectGroup={setGroup}
-            />
-          )}
+        <Card title="Health by Worker Group" note="click to focus" load={status}>
+          <GroupHealthList
+            rows={rows}
+            noun={isSource ? 'sources' : 'destinations'}
+            nodeCounts={nodeCounts}
+            selected={group}
+            onSelectGroup={setGroup}
+          />
         </Card>
         <Card
           title={`${isSource ? 'Sources' : 'Destinations'}`}
           className="col-span-2"
+          load={status}
           right={
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <div className="pill-tabs">
@@ -364,12 +365,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
             </div>
           }
         >
-          {status.loading && !status.data ? (
-            <Loading />
-          ) : status.error ? (
-            <ErrorBanner message={status.error} />
-          ) : (
-            <div className="table-wrap" style={{ containerType: 'inline-size' }}>
+          <div className="table-wrap" style={{ containerType: 'inline-size' }}>
               <table className="data">
                 <thead>
                   <tr>
@@ -532,8 +528,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
                   )}
                 </tbody>
               </table>
-            </div>
-          )}
+          </div>
         </Card>
       </div>
     </>

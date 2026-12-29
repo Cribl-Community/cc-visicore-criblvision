@@ -8,7 +8,7 @@ import {
   searchLogs,
   type OutputPQStat,
 } from '../api/client';
-import { Card, StatTile, Loading, ErrorBanner, HealthBadge } from '../components/ui';
+import { Card, StatTile, HealthBadge } from '../components/ui';
 import { TimeSeriesChart, type ChartSeries } from '../components/charts/TimeSeriesChart';
 import { splitToSeries } from '../lib/metrics';
 import { formatBytes, formatCount } from '../lib/format';
@@ -37,36 +37,46 @@ export function PersistentQueueAnalytics() {
   const { group, range, tick } = useApp();
   const groupIds = useGroupIds();
 
-  const outputPQ = useAsync(() => getOutputPQStats(group, range.rangeSeconds, range.bucketSeconds), [group, range.id, tick]);
-  const inputPQ = useAsync(() => getInputPQStats(group, range.rangeSeconds, range.bucketSeconds), [group, range.id, tick]);
-  const outSeriesRows = useAsync(() => getPQSeriesByDim('output', group, range.rangeSeconds, range.bucketSeconds), [group, range.id, tick]);
-  const inSeriesRows = useAsync(() => getPQSeriesByDim('input', group, range.rangeSeconds, range.bucketSeconds), [group, range.id, tick]);
+  const pq = useAsync(
+    () => Promise.all([
+      getOutputPQStats(group, range.rangeSeconds, range.bucketSeconds),
+      getInputPQStats(group, range.rangeSeconds, range.bucketSeconds),
+    ]),
+    [group, range.id, tick],
+  );
+  const seriesRows = useAsync(
+    () => Promise.all([
+      getPQSeriesByDim('output', group, range.rangeSeconds, range.bucketSeconds),
+      getPQSeriesByDim('input', group, range.rangeSeconds, range.bucketSeconds),
+    ]),
+    [group, range.id, tick],
+  );
   const logs = useAsync(() => searchLogs(groupIds, range.rangeSeconds), [groupIds.join(','), range.id, tick]);
 
   const engaged: EngagedRow[] = useMemo(() => {
-    const dest = (outputPQ.data ?? []).map((s) => ({ ...s, type: 'Destination' as const }));
-    const src = (inputPQ.data ?? []).map((s) => ({ ...s, type: 'Source' as const }));
+    const dest = (pq.data?.[0] ?? []).map((s) => ({ ...s, type: 'Destination' as const }));
+    const src = (pq.data?.[1] ?? []).map((s) => ({ ...s, type: 'Source' as const }));
     return [...dest, ...src].filter((s) => s.pqBytes > 0).sort((a, b) => b.pqBytes - a.pqBytes);
-  }, [outputPQ.data, inputPQ.data]);
+  }, [pq.data]);
 
   const totalPQBytes = useMemo(
-    () => [...(outputPQ.data ?? []), ...(inputPQ.data ?? [])].reduce((a, s) => a + s.pqBytes, 0),
-    [outputPQ.data, inputPQ.data],
+    () => [...(pq.data?.[0] ?? []), ...(pq.data?.[1] ?? [])].reduce((a, s) => a + s.pqBytes, 0),
+    [pq.data],
   );
   const backpressuredCount = useMemo(() => engaged.filter((s) => s.backpressureNow).length, [engaged]);
 
   const sizeSeries = useMemo(() => {
-    const dest = splitToSeries(outSeriesRows.data ?? [], 'output', 'pqBytes', { limit: PER_SIDE_LIMIT }).map((s) => ({
+    const dest = splitToSeries(seriesRows.data?.[0] ?? [], 'output', 'pqBytes', { limit: PER_SIDE_LIMIT }).map((s) => ({
       ...s,
       id: `Dest: ${s.id}`,
     }));
-    const src = splitToSeries(inSeriesRows.data ?? [], 'input', 'pqBytes', { limit: PER_SIDE_LIMIT }).map((s) => ({
+    const src = splitToSeries(seriesRows.data?.[1] ?? [], 'input', 'pqBytes', { limit: PER_SIDE_LIMIT }).map((s) => ({
       ...s,
       id: `Src: ${s.id}`,
     }));
     const combined = [...dest, ...src];
     return combined.map((s, i): ChartSeries => ({ name: s.id, color: CHART_COLORS[i % CHART_COLORS.length], points: s.points }));
-  }, [outSeriesRows.data, inSeriesRows.data]);
+  }, [seriesRows.data]);
 
   const pqLogs = useMemo(
     () => (logs.data ?? []).filter((e) => e.channel.toLowerCase() === PQ_CHANNEL).slice(0, MAX_RAW_ROWS),
@@ -74,30 +84,27 @@ export function PersistentQueueAnalytics() {
   );
 
   const dateAxis = range.rangeSeconds > 86400;
-  const seriesLoading = outSeriesRows.loading && !outSeriesRows.data && inSeriesRows.loading && !inSeriesRows.data;
 
   return (
     <>
       <div className="grid grid-3">
         <StatTile
           label="Engaged Persistent Queues"
+          load={pq}
           value={formatCount(engaged.length)}
           accent={engaged.length > 0 ? 'var(--warning)' : 'var(--good)'}
         />
-        <StatTile label="Total PQ Size" value={formatBytes(totalPQBytes)} accent="var(--series-in)" foot={<span>{range.label.toLowerCase()}</span>} />
+        <StatTile label="Total PQ Size" load={pq} value={formatBytes(totalPQBytes)} accent="var(--series-in)" foot={<span>{range.label.toLowerCase()}</span>} />
         <StatTile
           label="Backpressured Now"
+          load={pq}
           value={formatCount(backpressuredCount)}
           accent={backpressuredCount > 0 ? 'var(--critical)' : 'var(--good)'}
         />
       </div>
 
-      <Card title="Engaged Persistent Queues" note={range.label}>
-        {outputPQ.loading && !outputPQ.data && inputPQ.loading && !inputPQ.data ? (
-          <Loading height={160} />
-        ) : outputPQ.error || inputPQ.error ? (
-          <ErrorBanner message={outputPQ.error ?? inputPQ.error ?? ''} />
-        ) : engaged.length === 0 ? (
+      <Card title="Engaged Persistent Queues" note={range.label} load={pq}>
+        {engaged.length === 0 ? (
           <div className="center-state" style={{ height: 120 }}>No persistent queues currently engaged</div>
         ) : (
           <div className="table-wrap">
@@ -139,20 +146,12 @@ export function PersistentQueueAnalytics() {
         )}
       </Card>
 
-      <Card title="Persistent Queue Size by Source/Destination" note={`top ${PER_SIDE_LIMIT} of each · ${range.label}`}>
-        {seriesLoading ? (
-          <Loading height={280} />
-        ) : (
-          <TimeSeriesChart height={280} valueFormat={formatBytes} dateAxis={dateAxis} series={sizeSeries} />
-        )}
+      <Card title="Persistent Queue Size by Source/Destination" note={`top ${PER_SIDE_LIMIT} of each · ${range.label}`} load={seriesRows}>
+        <TimeSeriesChart height={280} valueFormat={formatBytes} dateAxis={dateAxis} series={sizeSeries} />
       </Card>
 
-      <Card title="Persistent Queue Logs" note={`channel=IPersistentQueue · ${pqLogs.length} of ${logs.data?.length ?? 0} log lines`}>
-        {logs.loading && !logs.data ? (
-          <Loading height={200} />
-        ) : logs.error ? (
-          <ErrorBanner message={logs.error} />
-        ) : pqLogs.length === 0 ? (
+      <Card title="Persistent Queue Logs" note={`channel=IPersistentQueue · ${pqLogs.length} of ${logs.data?.length ?? 0} log lines`} load={logs}>
+        {pqLogs.length === 0 ? (
           <div className="center-state" style={{ height: 120 }}>No IPersistentQueue log lines in this window</div>
         ) : (
           <div className="log-lines" style={{ maxHeight: 420 }}>

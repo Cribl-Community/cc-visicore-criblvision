@@ -161,32 +161,23 @@ export function CommitAuditLog() {
       </Card>
 
       <div className="grid grid-3">
-        <StatTile label="Commits" value={formatCount(filtered.length)} accent="var(--accent)" foot={<span>{scopeLabel}</span>} />
-        <StatTile label="Authors" value={formatCount(authorCount)} accent="var(--series-3)" />
+        <StatTile label="Commits" load={commits} value={formatCount(filtered.length)} accent="var(--accent)" foot={<span>{scopeLabel}</span>} />
+        <StatTile label="Authors" load={commits} value={formatCount(authorCount)} accent="var(--series-3)" />
         <StatTile
           label="Fetched"
+          load={commits}
           value={formatCount((commits.data ?? []).length)}
           accent="var(--muted)"
           foot={<span>most recent, server-capped</span>}
         />
       </div>
 
-      <Card title="Commits Over Time" note={scopeLabel}>
-        {commits.loading && !commits.data ? (
-          <Loading height={220} />
-        ) : commits.error ? (
-          <ErrorBanner message={commits.error} />
-        ) : (
-          <TimeSeriesChart height={220} valueFormat={formatCount} dateAxis={dateAxis} series={timeSeries} />
-        )}
+      <Card title="Commits Over Time" note={scopeLabel} load={commits}>
+        <TimeSeriesChart height={220} valueFormat={formatCount} dateAxis={dateAxis} series={timeSeries} />
       </Card>
 
-      <Card title="Commit History" note={`${formatCount(filtered.length)} commits`}>
-        {commits.loading && !commits.data ? (
-          <Loading height={200} />
-        ) : commits.error ? (
-          <ErrorBanner message={commits.error} />
-        ) : filtered.length === 0 ? (
+      <Card title="Commit History" note={`${formatCount(filtered.length)} commits`} load={commits}>
+        {filtered.length === 0 ? (
           <div className="center-state">
             <span>
               {needle ? 'No commits match that search' : `No commits in the ${range.label.toLowerCase()}`}

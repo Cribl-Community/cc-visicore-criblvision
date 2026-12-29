@@ -15,7 +15,7 @@ import {
   type NotificationWithGroup,
 } from '../api/client';
 import type { CriblNotification, NotificationTarget } from '../api/types';
-import { Card, StatTile, Loading, ErrorBanner, HealthBadge } from '../components/ui';
+import { Card, StatTile, ErrorBanner, HealthBadge } from '../components/ui';
 import { SearchAlerts } from './SearchAlerts';
 
 // The native Cribl notification conditions CriblVision can manage. Cribl's leader
@@ -185,9 +185,10 @@ function StreamAlerts() {
   return (
     <>
       <div className="grid grid-4">
-        <StatTile label="Alerts Configured" value={String(rows.length)} accent="var(--accent)" />
+        <StatTile label="Alerts Configured" load={alerts} value={String(rows.length)} accent="var(--accent)" />
         <StatTile
           label="Active"
+          load={alerts}
           value={String(active.length)}
           accent={active.length > 0 ? 'var(--good)' : 'var(--warning)'}
           foot={
@@ -196,6 +197,7 @@ function StreamAlerts() {
         />
         <StatTile
           label="Email Target"
+          load={targets}
           value={smtp ? smtp.id : 'none'}
           accent={smtp ? (smtp.status?.health === 'Green' ? 'var(--good)' : 'var(--critical)') : 'var(--critical)'}
           foot={smtp ? <span>{sent} sent · {sendErrors} errors</span> : <span>no SMTP target configured</span>}
@@ -213,12 +215,7 @@ function StreamAlerts() {
       )}
 
       <div className="grid grid-3">
-        <Card title="Configured Alerts" className="col-span-2">
-          {alerts.loading && !alerts.data ? (
-            <Loading />
-          ) : alerts.error ? (
-            <ErrorBanner message={alerts.error} />
-          ) : (
+        <Card title="Configured Alerts" className="col-span-2" load={alerts}>
             <div className="table-wrap">
               <table className="data">
                 <thead>
@@ -280,7 +277,6 @@ function StreamAlerts() {
                 </tbody>
               </table>
             </div>
-          )}
           {rows.length > 0 && streamLink('notification', rows[0].group) && (
             <div style={{ paddingTop: 10 }}>
               <a
