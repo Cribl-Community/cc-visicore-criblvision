@@ -17,6 +17,13 @@ These rules are for this app. Cribl's own developer guide follows them.
 - Never show state by color alone. Add a word, an icon or a shape.
 - In tables, numbers get the `num` class, a Group column shows a `type-chip`, and a heading that doesn't sort gets `no-sort`.
 
+## Words
+
+- A page has one name, its `label` in `NAV`. The menu, the page title and the README all use it.
+- Use one word for one thing: Group (a worker group or an Edge fleet), Source, Destination, Healthy, Unhealthy, Enabled, Disabled, Running, Fires When, Delete.
+- Card titles and tile labels use Title Case. Buttons and notes use sentence case.
+- Write for a Cribl administrator. Leave out API paths and code names.
+
 # Cribl App Platform Developer Guide
 
 ## Versioning
