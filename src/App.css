@@ -209,6 +209,23 @@ a {
   top: 0;
   z-index: 20;
 }
+/* Slides along the bottom edge while new results load. */
+.load-bar {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat;
+  background-size: 40% 100%;
+  animation: load-bar 1.2s linear infinite;
+}
+@keyframes load-bar {
+  from {
+    background-position: -70% 0;
+  }
+  to {
+    background-position: 170% 0;
+  }
+}
 .topbar h1 {
   font-size: 18px;
   margin: 0;
@@ -288,9 +305,6 @@ a {
 .btn svg {
   width: 15px;
   height: 15px;
-}
-.btn.spinning svg {
-  animation: spin 0.7s linear infinite;
 }
 
 .demo-badge {

@@ -26,6 +26,7 @@ import {
   IconMail,
   IconRefresh,
 } from './icons';
+import { useAnyLoading } from '../hooks/useAsync';
 import { useNow } from '../hooks/useNow';
 
 const NAV = [
@@ -94,6 +95,7 @@ export function Layout() {
   const loc = useLocation();
   const active = NAV.flatMap((n) => [n, ...(n.sub ?? [])]).find((n) => n.to === loc.pathname) ?? NAV[0];
   const now = useNow();
+  const loading = useAnyLoading();
 
   return (
     <div className="app">
@@ -173,6 +175,7 @@ export function Layout() {
             <IconRefresh key={tick} />
             Refresh
           </button>
+          {loading && <div className="load-bar" role="progressbar" aria-label="Loading new results" />}
         </header>
 
         <div className="content">

@@ -1,13 +1,30 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 
 // How many data loads are running right now, app-wide. Auto-refresh waits for
 // this to reach zero, so a slow leader never gets a new round of requests
 // stacked on top of the round it is still answering.
 let pendingLoads = 0;
 let lastLoadFinishedAt = 0;
+const loadListeners = new Set<() => void>();
 
 export function loadsInProgress(): number {
   return pendingLoads;
+}
+
+/** True while anything in the app is loading. */
+export function useAnyLoading(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      loadListeners.add(listener);
+      return () => loadListeners.delete(listener);
+    },
+    () => pendingLoads > 0,
+  );
+}
+
+function countLoad(change: 1 | -1) {
+  pendingLoads += change;
+  loadListeners.forEach((listener) => listener());
 }
 
 /** When the most recent load finished, in ms since the epoch (0 before any has). */
@@ -21,13 +38,13 @@ export function lastLoadFinished(): number {
  * only the first call counts, so the total can't drift below the truth.
  */
 export function startLoad(): () => void {
-  pendingLoads += 1;
+  countLoad(1);
   let finished = false;
   return function finishLoad() {
     if (finished) return;
     finished = true;
-    pendingLoads -= 1;
     lastLoadFinishedAt = Date.now();
+    countLoad(-1);
   };
 }
 
