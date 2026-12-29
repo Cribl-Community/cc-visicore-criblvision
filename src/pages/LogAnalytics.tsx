@@ -85,7 +85,7 @@ export function LogAnalytics() {
       if (e.time >= cur.lastTime) cur.lastTime = e.time;
       map.set(key, cur);
     }
-    return [...map.values()].sort((a, b) => b.count - a.count).slice(0, MAX_TABLE_ROWS);
+    return [...map.values()].sort((a, b) => b.count - a.count);
   }, [filtered]);
 
   const rawRows = useMemo(() => filtered.slice(0, MAX_RAW_ROWS), [filtered]);
@@ -120,8 +120,8 @@ export function LogAnalytics() {
           </div>
         </div>
         <div className="muted" style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.5 }}>
-          Reads each worker group selected above (top bar) — it can't drill into one specific Worker
-          or Edge node's log within a group, and doesn't include the Leader's own log.
+          Reads the newest 1,000 log lines of each worker group selected above (top bar). It can't
+          show one Worker or Edge node's log, and doesn't include the Leader's own log.
         </div>
       </Card>
 
@@ -158,7 +158,7 @@ export function LogAnalytics() {
         <TimeSeriesChart height={260} valueFormat={formatCount} dateAxis={dateAxis} series={timeSeries} />
       </Card>
 
-      <Card title="Log Level Breakdown" note="totals over the selected window" load={logs}>
+      <Card title="Log Level Breakdown" note="totals of the lines read" load={logs}>
         <BarList
           items={totalByLevel}
           colorFor={(id) => LEVEL_COLOR[totalByLevel.find((r) => r.id === id)?.level ?? 'info']}
@@ -182,7 +182,7 @@ export function LogAnalytics() {
                 </tr>
               </thead>
               <tbody>
-                {tableRows.map((r, i) => (
+                {tableRows.slice(0, MAX_TABLE_ROWS).map((r, i) => (
                   <tr key={i}>
                     <td>
                       <span className="type-chip" style={{ color: LEVEL_COLOR[r.level] }}>
