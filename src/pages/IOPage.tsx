@@ -321,7 +321,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
       )}
 
       <div className="grid">
-        <Card title="Health by Worker Group" note="click to focus" load={status}>
+        <Card title="Health by Group" note="click to focus" load={status}>
           <GroupHealthList
             rows={rows}
             noun={isSource ? 'sources' : 'destinations'}
@@ -428,7 +428,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
                               <div className="detail-grid">
                                 <div>
                                   <div className="dk">Health</div>
-                                  <div className="dv">{normHealth(r.health)}</div>
+                                  <HealthBadge health={r.health} />
                                 </div>
                                 <div>
                                   <div className="dk">Group</div>
@@ -491,9 +491,8 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
                                         ) : (
                                           <div className="muted" style={{ fontSize: 12.5 }}>
                                             No system notification recorded for this{' '}
-                                            {isSource ? 'source' : 'destination'}. It is reporting{' '}
-                                            <strong>{normHealth(r.health)}</strong> health — check its
-                                            connectivity and configuration in Cribl Stream.
+                                            {isSource ? 'Source' : 'Destination'}. Check its connectivity and
+                                            configuration in Cribl Stream.
                                           </div>
                                         )}
                                       </>

@@ -258,12 +258,12 @@ const HEALTH_CATALOG: AlertTemplate[] = [
   {
     id: 'criblvision_source_unhealthy',
     name: 'Source Health Unhealthy',
-    description: 'A Source reported red health during the last 15 minutes.',
+    description: 'A Source was unhealthy during the last 15 minutes.',
     priority: 'P1',
     category: 'Sources & Destinations',
     earliest: '-15m',
     cron: '*/15 * * * *',
-    fires: 'source health red',
+    fires: 'source unhealthy',
     query: `dataset="cribl_metrics"
 | where metric == "health.inputs"
 | summarize trouble_samples = countif(value == 2), total_samples = count() by worker_group, input, input_type
@@ -275,12 +275,12 @@ const HEALTH_CATALOG: AlertTemplate[] = [
   {
     id: 'criblvision_destination_unhealthy',
     name: 'Destination Health Unhealthy',
-    description: 'A Destination reported red health during the last 15 minutes.',
+    description: 'A Destination was unhealthy during the last 15 minutes.',
     priority: 'P1',
     category: 'Sources & Destinations',
     earliest: '-15m',
     cron: '*/15 * * * *',
-    fires: 'destination health red',
+    fires: 'destination unhealthy',
     query: `dataset="cribl_metrics"
 | where metric == "health.outputs"
 | summarize trouble_samples = countif(value == 2), total_samples = count() by worker_group, output

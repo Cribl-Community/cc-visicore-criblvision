@@ -445,6 +445,7 @@ input.select:not([type='file']) {
 
 /* ---- Health badge / dots ------------------------------------------------ */
 .badge {
+  text-transform: capitalize;
   display: inline-flex;
   align-items: center;
   gap: 6px;

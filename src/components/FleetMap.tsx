@@ -357,7 +357,9 @@ export function HostMap({
                     <Flag color={STATUS_COLOR[g.status]}>
                       {g.status === 'Red'
                         ? `${g.nodesDown.toLocaleString()} of ${g.total.toLocaleString()} nodes down`
-                        : STATUS_LABEL[g.status]}
+                        : g.status === 'Green' && !showIO
+                          ? 'All nodes up'
+                          : STATUS_LABEL[g.status]}
                     </Flag>
                   </button>
                   <GroupNodes group={g} colorOf={colorOf} onHover={onHover} onSelect={onSelectNode} />
