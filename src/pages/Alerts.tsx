@@ -210,6 +210,7 @@ function StreamAlerts() {
         />
       </div>
 
+      {targets.error && <ErrorBanner message={targets.error} />}
       {targets.data && !smtp && (
         <ErrorBanner message="No SMTP notification target found. Cribl.Cloud provides system_email out of the box; on-prem, add one under Settings → Notifications → Targets before creating email alerts." />
       )}
