@@ -9,6 +9,14 @@ These rules are for this app. Cribl's own developer guide follows them.
 - Old numbers stay on screen until new ones arrive, even when a load fails.
 - Write errors for a Cribl administrator: what happened, and what to do next. Technical details go to the browser console.
 
+## Theme
+
+- Take every color from the variables at the top of `src/App.css`, and set each one for both dark and light.
+- Text needs a contrast of at least 4.5:1 on every surface.
+- Green means healthy, or data that shrank. Amber means a warning, or data that grew. Red means a problem.
+- Never show state by color alone. Add a word, an icon or a shape.
+- In tables, numbers get the `num` class, a Group column shows a `type-chip`, and a heading that doesn't sort gets `no-sort`.
+
 # Cribl App Platform Developer Guide
 
 ## Versioning
