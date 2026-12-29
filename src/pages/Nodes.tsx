@@ -38,19 +38,22 @@ interface GroupDrift {
   behindLeader: boolean;
 }
 
+/** True when any of these versions isn't the Leader's. */
+function isBehindLeader(versions: string[], leaderVersion: string | undefined): boolean {
+  const leaderShort = leaderVersion?.split('-')[0];
+  return !!leaderShort && versions.some((v) => v.split('-')[0] !== leaderShort);
+}
+
 function computeDrift(
   groups: { id: string; configVersion?: string; upgradeVersion?: string }[],
   fleet: FleetNodes | null,
   versionsByGroup: FleetVersions['byGroup'] | null,
   leaderVersion: string | undefined,
 ): GroupDrift[] {
-  const leaderShort = leaderVersion?.split('-')[0];
   return groups
     .map((g) => {
       const found = versionsByGroup?.get(g.id);
       const versions = found?.versions ?? [];
-      const behindLeader =
-        !!leaderShort && versions.length > 0 && versions.some((v) => v.split('-')[0] !== leaderShort);
       return {
         id: g.id,
         configVersion: g.configVersion,
@@ -58,7 +61,7 @@ function computeDrift(
         nodeCount: fleet?.loaded.get(g.id)?.total ?? 0,
         versions,
         moreVersions: !!found?.more,
-        behindLeader,
+        behindLeader: isBehindLeader(versions, leaderVersion),
       };
     })
     .filter((g) => g.nodeCount > 0)
@@ -110,14 +113,15 @@ export function Nodes() {
 
   const totalNodes = counts.data?.total;
   const healthy = counts.data?.healthy;
-  const versions = loaded?.versions.all;
+  const versions = fleetLoad.data?.versions.all;
   // Worker processes can only be added up when every node is loaded.
+  const lastNodes = fleetLoad.data?.nodes;
   const totalWP = useMemo(() => {
-    if (!fleetNodes || !fleetIsWhole(fleetNodes)) return null;
+    if (!lastNodes || !fleetIsWhole(lastNodes)) return null;
     let sum = 0;
-    for (const g of fleetNodes.loaded.values()) for (const w of g.nodes) sum += w.workerProcesses ?? 0;
+    for (const g of lastNodes.loaded.values()) for (const w of g.nodes) sum += w.workerProcesses ?? 0;
     return sum;
-  }, [fleetNodes]);
+  }, [lastNodes]);
   const now = useNow();
   const leader = sys.data;
 
@@ -126,6 +130,8 @@ export function Nodes() {
     [shownGroups, fleetNodes, loaded, leader?.BUILD?.VERSION],
   );
   const driftingGroups = drift.filter((g) => g.versions.length > 1 || g.behindLeader);
+  const mixedVersions = !!versions && versions.versions.length > 1;
+  const behindLeader = !!versions && isBehindLeader(versions.versions, leader?.BUILD?.VERSION);
 
   function sparkCell(nodeId: string, key: 'cpu' | 'memPct') {
     const pts = nodeMetrics.data?.[nodeId];
@@ -149,9 +155,10 @@ export function Nodes() {
   return (
     <>
       <div className="grid grid-4">
-        <StatTile label="Nodes" value={totalNodes?.toLocaleString() ?? '—'} accent="var(--accent)" />
+        <StatTile label="Nodes" load={counts} value={totalNodes?.toLocaleString() ?? '—'} accent="var(--accent)" />
         <StatTile
           label="Healthy"
+          load={counts}
           value={
             totalNodes !== undefined && healthy !== undefined
               ? `${healthy.toLocaleString()}/${totalNodes.toLocaleString()}`
@@ -161,17 +168,17 @@ export function Nodes() {
         />
         <StatTile
           label="Worker Processes"
+          load={fleetLoad}
           value={totalWP?.toLocaleString() ?? '—'}
           accent="var(--series-in)"
-          foot={fleetNodes && totalWP === null ? <span>not added up for large groups</span> : undefined}
+          foot={totalWP === null ? <span>not added up for large groups</span> : undefined}
         />
         <StatTile
           label="Versions"
+          load={fleetLoad}
           value={versions ? `${versions.versions.length}${versions.more ? '+' : ''}` : '—'}
-          accent={versions && versions.versions.length > 1 ? 'var(--warning)' : 'var(--good)'}
-          foot={
-            !versions ? undefined : versions.versions.length > 1 ? <span>version drift</span> : <span>all aligned</span>
-          }
+          accent={mixedVersions || behindLeader ? 'var(--warning)' : 'var(--good)'}
+          foot={<span>{mixedVersions ? 'version drift' : behindLeader ? 'behind the Leader' : 'all aligned'}</span>}
         />
       </div>
 
@@ -206,17 +213,16 @@ export function Nodes() {
 
       <Card
         title="Config & Version Drift"
+        load={{ ...fleetLoad, data: loaded }}
         note={
           driftingGroups.length > 0
             ? `${driftingGroups.length} group${driftingGroups.length === 1 ? '' : 's'} drifting`
-            : 'all groups aligned'
+            : loaded
+              ? 'all groups aligned'
+              : undefined
         }
       >
-        {fleetLoad.loading && !loaded ? (
-          <Loading height={120} />
-        ) : !loaded ? (
-          <ErrorBanner message={fleetLoad.error ?? 'Could not load nodes'} />
-        ) : drift.length === 0 ? (
+        {drift.length === 0 ? (
           <div className="center-state">No groups with connected nodes for this selection</div>
         ) : (
           <div className="table-wrap">

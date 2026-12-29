@@ -362,7 +362,7 @@ export async function getDroppedSeries(
   });
 }
 
-/** Per-worker-group throughput totals over the last 24h (split by group). */
+/** Per-worker-group throughput totals over the time range (split by group). */
 export async function getGroupTotals(rangeSeconds: number): Promise<MetricRow[]> {
   if (IS_DEMO) return (await fixtures()).byGroup;
   return runQuery({

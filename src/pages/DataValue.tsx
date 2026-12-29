@@ -3,7 +3,7 @@ import { useApp } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
 import { getLicenseUsage, getLicenseQuota } from '../api/client';
 import { usePref } from '../lib/prefs';
-import { Card, StatTile, Loading, ErrorBanner, Meter } from '../components/ui';
+import { Card, StatTile, Meter } from '../components/ui';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { linearTrend } from '../lib/metrics';
 import { formatBytes, formatPct, reductionPct } from '../lib/format';
@@ -75,6 +75,7 @@ export function DataValue() {
     <>
       <Card
         title="Data Reduction Value"
+        load={usage}
         right={
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
             <span className="muted">Downstream cost $/GB</span>
@@ -94,39 +95,33 @@ export function DataValue() {
           Billing data across all groups, last {days} days — the group and time filters above don't
           apply to this card.
         </div>
-        {usage.loading && !usage.data ? (
-          <Loading height={120} />
-        ) : usage.error ? (
-          <ErrorBanner message={usage.error} />
-        ) : (
-          <div className="grid grid-4">
-            <StatTile label="Ingested" value={formatBytes(totals.inB)} accent="var(--series-in)" foot={<span>{days}-day total</span>} />
-            <StatTile label="Delivered" value={formatBytes(totals.outB)} accent="var(--series-out)" />
-            <StatTile
-              label={netBytes >= 0 ? 'Reduced' : 'Net Growth'}
-              value={formatBytes(Math.abs(netBytes))}
-              accent={netBytes >= 0 ? 'var(--good)' : 'var(--warning)'}
-              delta={{
-                text: formatPct(reductionPct(totals.inB, totals.outB)),
-                dir: netBytes > 0 ? 'up' : netBytes < 0 ? 'down' : 'flat',
-              }}
-              foot={netBytes < 0 ? <span>clones/fan-out exceed shaping</span> : undefined}
-            />
-            <StatTile
-              label="Est. Savings"
-              value={usd(savings)}
-              accent="var(--accent)"
-              foot={
-                netBytes < 0 ? (
-                  <span>no net reduction to price</span>
-                ) : (
-                  <span>over {days} days</span>
-                )
-              }
-            />
-          </div>
-        )}
-        {!usage.loading && totals.outB > totals.inB && (
+        <div className="grid grid-4">
+          <StatTile label="Ingested" value={formatBytes(totals.inB)} accent="var(--series-in)" foot={<span>{days}-day total</span>} />
+          <StatTile label="Delivered" value={formatBytes(totals.outB)} accent="var(--series-out)" />
+          <StatTile
+            label={netBytes >= 0 ? 'Reduced' : 'Net Growth'}
+            value={formatBytes(Math.abs(netBytes))}
+            accent={netBytes >= 0 ? 'var(--good)' : 'var(--warning)'}
+            delta={{
+              text: formatPct(reductionPct(totals.inB, totals.outB)),
+              dir: netBytes > 0 ? 'up' : netBytes < 0 ? 'down' : 'flat',
+            }}
+            foot={netBytes < 0 ? <span>clones/fan-out exceed shaping</span> : undefined}
+          />
+          <StatTile
+            label="Est. Savings"
+            value={usd(savings)}
+            accent="var(--accent)"
+            foot={
+              netBytes < 0 ? (
+                <span>no net reduction to price</span>
+              ) : (
+                <span>over {days} days</span>
+              )
+            }
+          />
+        </div>
+        {totals.outB > totals.inB && (
           <div className="muted" style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.5 }}>
             Delivered volume exceeds ingest because routes clone / fan out events to multiple
             destinations. Net reduction savings accrue when data is filtered, sampled, dropped, or
@@ -137,10 +132,11 @@ export function DataValue() {
       </Card>
 
       <div className="grid grid-3">
-        <StatTile label="Projected Monthly Savings" value={usd(monthly)} accent="var(--good)" foot={<span>at {usdPrecise(price)}/GB</span>} />
-        <StatTile label="Projected Annual Savings" value={usd(annual)} accent="var(--good)" foot={<span>at current rate</span>} />
+        <StatTile label="Projected Monthly Savings" load={usage} value={usd(monthly)} accent="var(--good)" foot={<span>at {usdPrecise(price)}/GB</span>} />
+        <StatTile label="Projected Annual Savings" load={usage} value={usd(annual)} accent="var(--good)" foot={<span>at current rate</span>} />
         <StatTile
           label="Avg Daily Reduction"
+          load={usage}
           value={formatPct(reductionPct(totals.inB, totals.outB))}
           accent={netBytes >= 0 ? 'var(--accent)' : 'var(--warning)'}
           foot={
@@ -155,10 +151,9 @@ export function DataValue() {
       <Card
         title="License Headroom"
         note={headroom ? 'Daily ingest vs. licensed daily quota, trended over the last 14 days' : undefined}
+        load={quota.data === null && (quota.loading || quota.error) ? quota : usage}
       >
-        {(usage.loading && !usage.data) || (quota.loading && quota.data === null) ? (
-          <Loading height={120} />
-        ) : !headroom ? (
+        {!headroom ? (
           <div className="muted" style={{ fontSize: 13, padding: '6px 0' }}>
             This license does not report a daily ingest quota, so there is nothing to project
             against.
@@ -237,20 +232,16 @@ export function DataValue() {
         )}
       </Card>
 
-      <Card title="Daily Ingested vs Delivered" note={`Billing data · all groups · ${days} days`}>
-        {usage.loading && !usage.data ? (
-          <Loading height={280} />
-        ) : (
-          <TimeSeriesChart
-            height={300}
-            dateAxis
-            valueFormat={formatBytes}
-            series={[
-              { name: 'Ingested', color: 'var(--series-in)', points: inPoints },
-              { name: 'Delivered', color: 'var(--series-out)', points: outPoints },
-            ]}
-          />
-        )}
+      <Card title="Daily Ingested vs Delivered" note={`Billing data · all groups · ${days} days`} load={usage}>
+        <TimeSeriesChart
+          height={300}
+          dateAxis
+          valueFormat={formatBytes}
+          series={[
+            { name: 'Ingested', color: 'var(--series-in)', points: inPoints },
+            { name: 'Delivered', color: 'var(--series-out)', points: outPoints },
+          ]}
+        />
       </Card>
     </>
   );

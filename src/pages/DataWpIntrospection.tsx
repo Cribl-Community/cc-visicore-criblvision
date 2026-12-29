@@ -12,7 +12,7 @@ import {
   type InSplitBy,
 } from '../api/client';
 import type { WorkerNode } from '../api/types';
-import { Card, Loading, ErrorBanner, MultiSelect } from '../components/ui';
+import { Card, MultiSelect } from '../components/ui';
 import { NodePicker } from '../components/NodePicker';
 import { TimeSeriesChart, type ChartSeries } from '../components/charts/TimeSeriesChart';
 import { splitToSeries, type SplitSeries } from '../lib/metrics';
@@ -204,56 +204,26 @@ export function DataWpIntrospection() {
         </div>
       </Card>
 
-      <Card title="Total Events Out" note={range.label}>
-        {outEvents.loading && !outEvents.data ? (
-          <Loading height={280} />
-        ) : outEvents.error ? (
-          <ErrorBanner message={outEvents.error} />
-        ) : (
-          <TimeSeriesChart height={280} valueFormat={formatCount} dateAxis={dateAxis} series={toChartSeries(outEventSeries)} />
-        )}
+      <Card title="Total Events Out" note={range.label} load={outEvents}>
+        <TimeSeriesChart height={280} valueFormat={formatCount} dateAxis={dateAxis} series={toChartSeries(outEventSeries)} />
       </Card>
 
-      <Card title="Total Bytes Out" note={range.label}>
-        {outBytes.loading && !outBytes.data ? (
-          <Loading height={280} />
-        ) : outBytes.error ? (
-          <ErrorBanner message={outBytes.error} />
-        ) : (
-          <TimeSeriesChart height={280} valueFormat={formatBytes} dateAxis={dateAxis} series={toChartSeries(outByteSeries)} />
-        )}
+      <Card title="Total Bytes Out" note={range.label} load={outBytes}>
+        <TimeSeriesChart height={280} valueFormat={formatBytes} dateAxis={dateAxis} series={toChartSeries(outByteSeries)} />
       </Card>
 
-      <Card title="Total Events In" note={inNote}>
-        {inEventsState.loading && !inEventsState.data ? (
-          <Loading height={280} />
-        ) : inEventsState.error ? (
-          <ErrorBanner message={inEventsState.error} />
-        ) : (
-          <TimeSeriesChart height={280} valueFormat={formatCount} dateAxis={dateAxis} series={toChartSeries(inEventSeries)} />
-        )}
+      <Card title="Total Events In" note={inNote} load={inEventsState}>
+        <TimeSeriesChart height={280} valueFormat={formatCount} dateAxis={dateAxis} series={toChartSeries(inEventSeries)} />
       </Card>
 
       {byWp && (
-        <Card title="CPU % by Worker Process" note="uneven load can indicate TCP pinning">
-          {wpRows.loading && !wpRows.data ? (
-            <Loading height={240} />
-          ) : wpRows.error ? (
-            <ErrorBanner message={wpRows.error} />
-          ) : (
-            <TimeSeriesChart height={240} valueFormat={formatPercent} dateAxis={dateAxis} series={toChartSeries(cpuSeries)} />
-          )}
+        <Card title="CPU % by Worker Process" note="uneven load can indicate TCP pinning" load={wpRows}>
+          <TimeSeriesChart height={240} valueFormat={formatPercent} dateAxis={dateAxis} series={toChartSeries(cpuSeries)} />
         </Card>
       )}
 
-      <Card title="Total Bytes In" note={inNote}>
-        {inBytesState.loading && !inBytesState.data ? (
-          <Loading height={280} />
-        ) : inBytesState.error ? (
-          <ErrorBanner message={inBytesState.error} />
-        ) : (
-          <TimeSeriesChart height={280} valueFormat={formatBytes} dateAxis={dateAxis} series={toChartSeries(inByteSeries)} />
-        )}
+      <Card title="Total Bytes In" note={inNote} load={inBytesState}>
+        <TimeSeriesChart height={280} valueFormat={formatBytes} dateAxis={dateAxis} series={toChartSeries(inByteSeries)} />
       </Card>
     </>
   );

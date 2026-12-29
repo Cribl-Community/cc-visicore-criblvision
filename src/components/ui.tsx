@@ -1,18 +1,27 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Health } from '../api/types';
+import type { AsyncState } from '../hooks/useAsync';
 import { normHealth } from '../lib/metrics';
 
+type Load = AsyncState<unknown>;
+
 // ---- Card ---------------------------------------------------------------
+/**
+ * With `load`, the card waits for the first result behind a spinner, keeps the last
+ * result on screen while a new one loads, and shows a failed load's error above it.
+ */
 export function Card({
   title,
   note,
   right,
+  load,
   children,
   className = '',
 }: {
   title?: string;
   note?: string;
   right?: ReactNode;
+  load?: Load;
   children: ReactNode;
   className?: string;
 }) {
@@ -24,7 +33,8 @@ export function Card({
           {right ?? (note && <span className="card-note">{note}</span>)}
         </div>
       )}
-      {children}
+      {load?.error && <ErrorBanner message={load.error} />}
+      {load && !load.data ? load.loading && <Loading /> : children}
     </div>
   );
 }
@@ -32,16 +42,15 @@ export function Card({
 // ---- Stat tile ----------------------------------------------------------
 export function StatTile({
   label,
-  value,
-  unit,
-  foot,
-  delta,
-  accent,
+  load,
   icon,
   onClick,
   active,
+  ...result
 }: {
   label: string;
+  /** Until this has a result, the tile shows "—" with no color or footnote. */
+  load?: Load;
   value: string;
   unit?: string;
   foot?: ReactNode;
@@ -52,6 +61,7 @@ export function StatTile({
   onClick?: () => void;
   active?: boolean;
 }) {
+  const { value, unit, foot, delta, accent } = load && !load.data ? { value: '—' } : result;
   const toggle = onClick && {
     role: 'button',
     tabIndex: 0,

@@ -1,3 +1,14 @@
+# CriblVision Rules
+
+These rules are for this app. Cribl's own developer guide follows them.
+
+## Building Blocks
+
+- Build pages from `Card`, `StatTile` and `ErrorBanner` in `src/components/ui.tsx`.
+- Load data with `useAsync`, and pass its result as `load` to every `Card` and `StatTile` that shows it. They handle the first load, refreshes and errors, so a page needs no loading code of its own.
+- Old numbers stay on screen until new ones arrive, even when a load fails.
+- Write errors for a Cribl administrator: what happened, and what to do next. Technical details go to the browser console.
+
 # Cribl App Platform Developer Guide
 
 ## Versioning

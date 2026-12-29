@@ -3,7 +3,7 @@ import { useApp } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
 import { getMessages, getSavedSearches } from '../api/client';
 import type { Severity, SystemMessage } from '../api/types';
-import { Card, StatTile, Loading, ErrorBanner } from '../components/ui';
+import { Card, StatTile } from '../components/ui';
 import { IconChevron } from '../components/icons';
 import { timeAgo } from '../lib/format';
 import { alertLabel, alertNotifications } from '../lib/alertCatalog';
@@ -120,6 +120,7 @@ export function Notifications() {
       <div className="grid grid-3">
         <StatTile
           label="Errors"
+          load={msgs}
           value={String(counts.error)}
           accent={counts.error > 0 ? 'var(--critical)' : 'var(--good)'}
           active={filter === 'error'}
@@ -127,6 +128,7 @@ export function Notifications() {
         />
         <StatTile
           label="Warnings"
+          load={msgs}
           value={String(counts.warn)}
           accent={counts.warn > 0 ? 'var(--warning)' : 'var(--good)'}
           active={filter === 'warn'}
@@ -134,6 +136,7 @@ export function Notifications() {
         />
         <StatTile
           label="Info"
+          load={msgs}
           value={String(counts.info)}
           accent="var(--accent)"
           active={filter === 'info'}
@@ -143,6 +146,7 @@ export function Notifications() {
 
       <Card
         title="System Notifications"
+        load={msgs}
         right={
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <div className="pill-tabs">
@@ -178,11 +182,7 @@ export function Notifications() {
           </div>
         }
       >
-        {msgs.loading && !msgs.data ? (
-          <Loading />
-        ) : msgs.error ? (
-          <ErrorBanner message={msgs.error} />
-        ) : shown.length === 0 ? (
+        {shown.length === 0 ? (
           <div className="center-state">
             No notifications match
             {age !== 'all' && (msgs.data?.length ?? 0) > all.length && (

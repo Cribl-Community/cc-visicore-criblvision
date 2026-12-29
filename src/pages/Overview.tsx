@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp, useGroupIds } from '../state/AppContext';
-import { useAsync } from '../hooks/useAsync';
+import { useAsync, type AsyncState } from '../hooks/useAsync';
 import {
   getThroughputSeries,
   getTopInputs,
@@ -93,6 +93,7 @@ export function Overview() {
 
   // Saved results stand in only while a card's first live load is running. A failed load never falls back to them.
   const savedFor = (load: { data: unknown; loading: boolean }) => (load.loading && !load.data ? saved : null);
+  const orSaved = (load: AsyncState<unknown>) => ({ ...load, data: load.data ?? savedFor(load) });
   const savedStatus = statusPending ? saved : null;
   const showingSaved = Boolean(savedStatus) || [tp, nodeCounts, topIn, topOut, topRoutes, messages].some(savedFor);
 
@@ -160,6 +161,7 @@ export function Overview() {
       <div className="grid grid-4">
         <StatTile
           label="Data In"
+          load={orSaved(tp)}
           value={formatBytes(bytesIn)}
           accent="var(--series-in)"
           foot={<span>{formatCount(eventsIn)} events · {formatBytes(bytesIn / secs)}/s</span>}
@@ -167,6 +169,7 @@ export function Overview() {
         />
         <StatTile
           label="Data Out"
+          load={orSaved(tp)}
           value={formatBytes(bytesOut)}
           accent="var(--series-out)"
           foot={<span>{formatBytes(bytesOut / secs)}/s avg</span>}
@@ -174,6 +177,7 @@ export function Overview() {
         />
         <StatTile
           label="Data Reduction"
+          load={orSaved(tp)}
           value={formatPct(reduction, 1)}
           accent={reduction >= 0 ? 'var(--good)' : 'var(--warning)'}
           delta={{
@@ -187,18 +191,13 @@ export function Overview() {
         />
         <StatTile
           label="Healthy Nodes"
+          load={orSaved(nodeCounts)}
           value={
             nodes
               ? `${nodes.healthy.toLocaleString()}/${nodes.total.toLocaleString()}`
               : '—'
           }
-          accent={
-            errCount > 0 || srcHealth.Red + dstHealth.Red > 0
-              ? 'var(--critical)'
-              : warnCount > 0 || failedGroups.length > 0
-                ? 'var(--warning)'
-                : 'var(--good)'
-          }
+          accent={nodes?.healthy === nodes?.total ? 'var(--good)' : 'var(--critical)'}
           foot={
             <span>
               {srcHealth.Red + dstHealth.Red} unhealthy IO · {errCount} err · {warnCount} warn
@@ -237,79 +236,65 @@ export function Overview() {
       {openNode && <NodeDrawer node={openNode} onClose={() => setOpenNode(null)} onSelectGroup={setGroup} />}
 
       <div className="grid grid-3">
-        <Card title="Throughput (bytes in / out)" className="col-span-2" note={range.label}>
-          {tp.loading && !tp.data && !savedFor(tp) ? (
-            <Loading />
-          ) : tp.error ? (
-            <ErrorBanner message={tp.error} />
-          ) : (
-            <TimeSeriesChart
-              height={240}
-              valueFormat={formatBytes}
-              dateAxis={range.rangeSeconds > 86400}
-              series={[
-                { name: 'Bytes In', color: 'var(--series-in)', points: toPoints(rows, 'bytesIn') },
-                { name: 'Bytes Out', color: 'var(--series-out)', points: toPoints(rows, 'bytesOut') },
-              ]}
-            />
-          )}
+        <Card
+          title="Throughput (bytes in / out)"
+          className="col-span-2"
+          note={range.label}
+          load={orSaved(tp)}
+        >
+          <TimeSeriesChart
+            height={240}
+            valueFormat={formatBytes}
+            dateAxis={range.rangeSeconds > 86400}
+            series={[
+              { name: 'Bytes In', color: 'var(--series-in)', points: toPoints(rows, 'bytesIn') },
+              { name: 'Bytes Out', color: 'var(--series-out)', points: toPoints(rows, 'bytesOut') },
+            ]}
+          />
         </Card>
 
-        <Card title="I/O Health">
-          {statusPending && !savedStatus ? (
-            <Loading height={240} />
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <div>
-                <div className="section-title" style={{ marginBottom: 10 }}>
-                  Sources
-                </div>
-                <HealthDonut counts={srcHealth} size={120} />
+        <Card
+          title="I/O Health"
+          load={{ ...status, loading: statusPending, data: status.data ?? savedStatus }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div>
+              <div className="section-title" style={{ marginBottom: 10 }}>
+                Sources
               </div>
-              <div>
-                <div className="section-title" style={{ marginBottom: 10 }}>
-                  Destinations
-                </div>
-                <HealthDonut counts={dstHealth} size={120} />
-              </div>
+              <HealthDonut counts={srcHealth} size={120} />
             </div>
-          )}
+            <div>
+              <div className="section-title" style={{ marginBottom: 10 }}>
+                Destinations
+              </div>
+              <HealthDonut counts={dstHealth} size={120} />
+            </div>
+          </div>
         </Card>
       </div>
 
       <div className="grid grid-3">
-        <Card title="Top Sources" note="by volume in">
-          {topIn.loading && !topIn.data && !savedFor(topIn) ? (
-            <Loading />
-          ) : (
-            <BarList
-              color="var(--series-in)"
-              formatValue={formatBytes}
-              items={topSources}
-            />
-          )}
+        <Card title="Top Sources" note="by volume in" load={orSaved(topIn)}>
+          <BarList
+            color="var(--series-in)"
+            formatValue={formatBytes}
+            items={topSources}
+          />
         </Card>
-        <Card title="Top Destinations" note="by volume out">
-          {topOut.loading && !topOut.data && !savedFor(topOut) ? (
-            <Loading />
-          ) : (
-            <BarList
-              color="var(--series-out)"
-              formatValue={formatBytes}
-              items={topDestinations}
-            />
-          )}
+        <Card title="Top Destinations" note="by volume out" load={orSaved(topOut)}>
+          <BarList
+            color="var(--series-out)"
+            formatValue={formatBytes}
+            items={topDestinations}
+          />
         </Card>
-        <Card title="Top Routes" note="by volume in">
-          {topRoutes.loading && !topRoutes.data && !savedFor(topRoutes) ? (
-            <Loading />
-          ) : (
-            <BarList
-              color="var(--accent)"
-              formatValue={formatBytes}
-              items={topRoutesList}
-            />
-          )}
+        <Card title="Top Routes" note="by volume in" load={orSaved(topRoutes)}>
+          <BarList
+            color="var(--accent)"
+            formatValue={formatBytes}
+            items={topRoutesList}
+          />
         </Card>
       </div>
 

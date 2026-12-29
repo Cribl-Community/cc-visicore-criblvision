@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
 import { getPipelineStats, streamLink, type PipelineStat } from '../api/client';
-import { Card, StatTile, Loading, ErrorBanner, BarList } from '../components/ui';
+import { Card, StatTile, BarList } from '../components/ui';
 import { formatCount, formatPct } from '../lib/format';
 
 type SortKey = 'id' | 'group' | 'eventsIn' | 'eventsOut' | 'dropped' | 'errors' | 'dropPct';
@@ -70,9 +70,10 @@ export function Pipelines() {
   return (
     <>
       <div className="grid grid-4">
-        <StatTile label="Pipelines Reporting" value={String(rows.length)} accent="var(--accent)" />
+        <StatTile label="Pipelines Reporting" load={stats} value={String(rows.length)} accent="var(--accent)" />
         <StatTile
           label="Events In"
+          load={stats}
           value={formatCount(totalIn)}
           accent="var(--series-in)"
           active={sort.key === 'eventsIn'}
@@ -80,6 +81,7 @@ export function Pipelines() {
         />
         <StatTile
           label="Dropped"
+          load={stats}
           value={formatCount(totalDropped)}
           accent={totalDropped > 0 ? 'var(--warning)' : 'var(--good)'}
           foot={
@@ -92,6 +94,7 @@ export function Pipelines() {
         />
         <StatTile
           label="Errors"
+          load={stats}
           value={formatCount(totalErrors)}
           accent={totalErrors > 0 ? 'var(--critical)' : 'var(--good)'}
           active={sort.key === 'errors'}
@@ -103,6 +106,7 @@ export function Pipelines() {
         <Card
           title="Pipelines"
           className="col-span-2"
+          load={stats}
           right={
             <input
               className="select"
@@ -113,12 +117,7 @@ export function Pipelines() {
             />
           }
         >
-          {stats.loading && !stats.data ? (
-            <Loading />
-          ) : stats.error ? (
-            <ErrorBanner message={stats.error} />
-          ) : (
-            <div className="table-wrap">
+          <div className="table-wrap">
               <table className="data">
                 <thead>
                   <tr>
@@ -181,14 +180,11 @@ export function Pipelines() {
                   )}
                 </tbody>
               </table>
-            </div>
-          )}
+          </div>
         </Card>
 
-        <Card title="Top Droppers" note="events dropped">
-          {stats.loading && !stats.data ? (
-            <Loading />
-          ) : topDroppers.length === 0 ? (
+        <Card title="Top Droppers" note="events dropped" load={stats}>
+          {topDroppers.length === 0 ? (
             <div className="center-state">No drops in window</div>
           ) : (
             <BarList color="var(--warning)" formatValue={formatCount} items={topDroppers} />
