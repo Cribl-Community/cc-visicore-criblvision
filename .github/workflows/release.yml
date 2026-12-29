@@ -8,10 +8,6 @@ on:
       - 'v*'
   # Started by tag-release.yml for each new version merged to main.
   workflow_dispatch:
-    inputs:
-      previous_tag:
-        description: Release to compare against for the notes
-        required: false
 
 permissions:
   contents: write
@@ -38,7 +34,10 @@ jobs:
       - run: npm run lint
       - run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          npm run package -- --version "${VERSION%-staging}"
+          VERSION="${VERSION%-staging}"
+          npm run package -- --version "$VERSION"
+          # The release page shows this version's part of the changelog.
+          awk -v v="$VERSION" '/^## Version /{p = $3 == v} p' CHANGELOG.md > notes.md
 
       # Materialize the Cribl pack layout (static/ + default/) on the release tag
       # so Cribl "Import from Git" (a git clone) serves the built app. Also move a
@@ -66,9 +65,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          previous_tag: ${{ inputs.previous_tag }}
           files: build/*.tgz
-          generate_release_notes: true
+          body_path: notes.md
           fail_on_unmatched_files: true
 
       # Publish the pack to the Cribl Packs Dispensary (marketplace). Uses the
