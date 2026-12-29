@@ -70,7 +70,7 @@ export function NodePicker({
       </div>
       {(search !== '' || total > listed.length) && (
         <input
-          className="select search-field"
+          className="select"
           placeholder={`Search ${total.toLocaleString()} nodes…`}
           value={search}
           onChange={(e) => setSearch(e.target.value)}

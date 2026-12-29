@@ -317,7 +317,7 @@ export function Overview() {
         title="Worker & Edge Nodes"
         right={
           <input
-            className="select search-field"
+            className="select"
             placeholder="Search hostname or id…"
             value={table.search}
             onChange={(e) => table.setSearch(e.target.value)}

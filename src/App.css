@@ -240,9 +240,6 @@ a {
   flex: 1;
 }
 
-.control {
-  position: relative;
-}
 .select {
   appearance: none;
   background: var(--surface-2);
@@ -258,17 +255,17 @@ a {
 .select:hover {
   border-color: var(--border-strong);
 }
-.control::after {
-  content: '';
-  position: absolute;
-  right: 11px;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted);
-  transform: translateY(-65%) rotate(45deg);
-  pointer-events: none;
+/* The arrow is drawn here, so every dropdown has one. */
+select.select {
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+  background-position: right 14px center, right 9px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+input.select:not([type='file']) {
+  padding-right: 12px;
+  cursor: text;
 }
 .control-label {
   font-size: 10px;
@@ -1178,17 +1175,17 @@ button.multi-option {
 }
 .prio-select.prio-p1 {
   color: var(--critical);
-  background: var(--critical-dim);
+  background-color: var(--critical-dim);
   border-color: transparent;
 }
 .prio-select.prio-p2 {
   color: var(--warning);
-  background: var(--warning-dim);
+  background-color: var(--warning-dim);
   border-color: transparent;
 }
 .prio-select.prio-p3 {
   color: var(--series-in);
-  background: var(--surface-3);
+  background-color: var(--surface-3);
   border-color: transparent;
 }
 .prio-chip {
@@ -1826,11 +1823,6 @@ button.multi-option {
 }
 .pager span {
   margin-right: 4px;
-}
-/* A text field styled as .select has no menu arrow to leave room for. */
-.search-field {
-  padding-right: 12px;
-  cursor: text;
 }
 /* Rows stay put while the next page loads; dimming shows they are the old ones. */
 .table-wrap.loading {
