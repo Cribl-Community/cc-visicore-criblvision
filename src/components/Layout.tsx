@@ -29,6 +29,7 @@ import {
 import { useAnyLoading } from '../hooks/useAsync';
 import { useNow } from '../hooks/useNow';
 
+// `ignores` lists the top bar choices a page doesn't use, so they show as disabled there.
 const NAV = [
   { to: '/', label: 'Overview', Icon: IconOverview, title: 'Deployment Overview' },
   { to: '/throughput', label: 'Throughput', Icon: IconThroughput, title: 'Throughput & Volume' },
@@ -55,6 +56,7 @@ const NAV = [
     label: 'Commit Audit Log',
     Icon: IconCommit,
     title: 'Commit Audit Log',
+    ignores: ['group'],
   },
   {
     to: '/persistent-queue-analytics',
@@ -72,18 +74,24 @@ const NAV = [
   { to: '/routes', label: 'Routes', Icon: IconRoutes, title: 'Route Health' },
   { to: '/pipelines', label: 'Pipelines', Icon: IconPipelines, title: 'Pipeline Health' },
   { to: '/destinations', label: 'Destinations', Icon: IconDest, title: 'Destinations' },
-  { to: '/jobs', label: 'Collectors', Icon: IconJobs, title: 'Collection Jobs' },
+  { to: '/jobs', label: 'Collectors', Icon: IconJobs, title: 'Collection Jobs', ignores: ['range'] },
   {
     to: '/nodes',
     label: 'Worker Nodes',
     Icon: IconNodes,
     title: 'Worker & Edge Nodes',
     // Sub-pages show in the sidebar only while their parent page is open.
-    sub: [{ to: '/nodes/coverage', label: 'Coverage', Icon: IconCoverage, title: 'Coverage' }],
+    sub: [{ to: '/nodes/coverage', label: 'Coverage', Icon: IconCoverage, title: 'Coverage', ignores: ['group'] }],
   },
-  { to: '/alerts', label: 'Alerts', Icon: IconMail, title: 'Alerts' },
-  { to: '/notifications', label: 'Notifications', Icon: IconBell, title: 'System Notifications' },
-  { to: '/value', label: 'Data Value', Icon: IconValue, title: 'Data Reduction Value' },
+  { to: '/alerts', label: 'Alerts', Icon: IconMail, title: 'Alerts', ignores: ['range'] },
+  {
+    to: '/notifications',
+    label: 'Notifications',
+    Icon: IconBell,
+    title: 'System Notifications',
+    ignores: ['group', 'range'],
+  },
+  { to: '/value', label: 'Data Value', Icon: IconValue, title: 'Data Reduction Value', ignores: ['group', 'range'] },
 ];
 
 function BrandMark() {
@@ -94,6 +102,8 @@ export function Layout() {
   const { settingsReady, groups, group, setGroup, range, setRangeId, refresh, lastRefresh, tick } = useApp();
   const loc = useLocation();
   const active = NAV.flatMap((n) => [n, ...(n.sub ?? [])]).find((n) => n.to === loc.pathname) ?? NAV[0];
+  const usesGroup = !active.ignores?.includes('group');
+  const usesRange = !active.ignores?.includes('range');
   const now = useNow();
   const loading = useAnyLoading();
 
@@ -134,7 +144,12 @@ export function Layout() {
           <div>
             <h1>{active.title}</h1>
             <span className="sub">
-              {group === 'all' ? 'All groups & fleets' : group} · {range.label.toLowerCase()}
+              {[
+                usesGroup && (group === 'all' ? 'All groups & fleets' : group),
+                usesRange && range.label.toLowerCase(),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           </div>
           <div className="topbar-spacer" />
@@ -145,6 +160,7 @@ export function Layout() {
               className="select"
               value={group}
               onChange={(e) => setGroup(e.target.value)}
+              disabled={!usesGroup}
               aria-label="Worker group"
             >
               <option value="all">All groups</option>
@@ -161,6 +177,7 @@ export function Layout() {
               className="select"
               value={range.id}
               onChange={(e) => setRangeId(e.target.value)}
+              disabled={!usesRange}
               aria-label="Time range"
             >
               {TIME_RANGES.map((r) => (

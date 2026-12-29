@@ -298,7 +298,8 @@ a {
   border-color: var(--border-strong);
   background: var(--surface-3);
 }
-.btn:disabled {
+.btn:disabled,
+.select:disabled {
   opacity: 0.45;
   cursor: default;
 }

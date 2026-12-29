@@ -90,7 +90,8 @@ needed. Alerts are opt-in: nothing is created in your workspace until you enable
 - **Data Value:** Compare ingested and delivered data, estimate savings, and track
   daily use against license limits.
 
-Across pages, select a group and time range or refresh on demand. Choose 1h, 6h,
+Across pages, select a group and time range or refresh on demand. A choice the page
+does not use is grayed out. Choose 1h, 6h,
 24h, or 7d; new users start at 1h. The app refreshes 30 seconds after activity
 stops, while hidden tabs wait until visible again. Route Health always covers at
 least two hours; Data Value uses billing days. Coverage uses the
