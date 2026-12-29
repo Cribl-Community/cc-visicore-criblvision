@@ -79,7 +79,7 @@ export function PersistentQueueAnalytics() {
   }, [seriesRows.data]);
 
   const pqLogs = useMemo(
-    () => (logs.data ?? []).filter((e) => e.channel.toLowerCase() === PQ_CHANNEL).slice(0, MAX_RAW_ROWS),
+    () => (logs.data ?? []).filter((e) => e.channel.toLowerCase() === PQ_CHANNEL),
     [logs.data],
   );
 
@@ -150,12 +150,12 @@ export function PersistentQueueAnalytics() {
         <TimeSeriesChart height={280} valueFormat={formatBytes} dateAxis={dateAxis} series={sizeSeries} />
       </Card>
 
-      <Card title="Persistent Queue Logs" note={`channel=IPersistentQueue · ${pqLogs.length} of ${logs.data?.length ?? 0} log lines`} load={logs}>
+      <Card title="Persistent Queue Logs" note={`channel=IPersistentQueue · ${pqLogs.length} of ${logs.data?.length ?? 0} log lines · up to ${MAX_RAW_ROWS} shown`} load={logs}>
         {pqLogs.length === 0 ? (
           <div className="center-state" style={{ height: 120 }}>No IPersistentQueue log lines in this window</div>
         ) : (
           <div className="log-lines" style={{ maxHeight: 420 }}>
-            {pqLogs.map((e, i) => (
+            {pqLogs.slice(0, MAX_RAW_ROWS).map((e, i) => (
               <div className="log-line" key={i}>
                 <span className="log-line-no">{i + 1}</span>
                 <span className="log-line-text">{JSON.stringify(e.raw)}</span>
