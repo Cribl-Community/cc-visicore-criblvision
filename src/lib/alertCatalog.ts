@@ -488,12 +488,12 @@ const HEALTH_CATALOG: AlertTemplate[] = [
   {
     id: 'criblvision_collector_jobs_stalled',
     name: 'Collector Jobs Stalled',
-    description: 'More than 50 collection jobs were in flight at once — jobs may be stalled.',
+    description: 'More than 50 collection jobs were running at once — jobs may be stalled.',
     priority: 'P3',
     category: 'Collectors',
     earliest: '-1h',
     cron: '0 * * * *',
-    fires: 'inflight jobs > 50',
+    fires: 'running jobs > 50',
     query: `dataset="cribl_metrics"
 | where metric == "jobs.inflight_jobs"
 | summarize max_inflight = max(value) by worker_group

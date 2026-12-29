@@ -525,7 +525,7 @@ export function Coverage() {
             </div>
             {summary.multiSpellingCount > 0 && (
               <div className="muted" style={{ marginTop: 8, fontSize: 12.5 }}>
-                {formatCount(summary.multiSpellingCount)} hosts have multiple raw spellings
+                Hosts spelled more than one way: {formatCount(summary.multiSpellingCount)}
                 <div className="mono" style={{ marginTop: 5, overflowWrap: 'anywhere' }}>
                   {summary.multiSpellings.join(', ')}
                 </div>
@@ -630,7 +630,7 @@ export function Coverage() {
                     setMissingFilter(event.target.value);
                     setMissingPage(0);
                   }}
-                  placeholder={hasGroup || hasCategory ? 'Filter host, group, or category' : 'Filter host keys'}
+                  placeholder={hasGroup || hasCategory ? 'Host, group or category' : 'Host'}
                 />
               </label>
               <label>
