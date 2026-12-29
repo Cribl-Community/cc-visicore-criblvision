@@ -26,6 +26,21 @@ These rules are for this app. Cribl's own developer guide follows them.
 - Card titles and tile labels use Title Case. Buttons and notes use sentence case.
 - Write for a Cribl administrator. Leave out API paths and code names.
 
+## Release Notes
+
+- Every pull request description ends with a `## Release notes` part. Write one plain sentence for each change a user can notice.
+- Sum up everything else in one line that names only the kind of work: `Backend: fixed issues, optimizations, dependency updates and release process improvements.` Keep the kinds that apply.
+- Write what people can now do or see. Leave out code, file names, tests and pull request numbers.
+- Never name a client, host, dataset, person or private repository.
+
+To release a version:
+
+1. Compare the code with the last release, such as `git diff v1.10.8 HEAD`. Don't rely on the commit list: several merges can make one change, and a later one can undo it.
+2. Collect the sentences from the merged pull requests. Keep the ones the diff confirms.
+3. Add them at the top of `CHANGELOG.md` under `## Version X.Y.Z - YYYY-MM-DD`, and set the same version in `package.json`.
+
+Merging that pull request starts the release. The release page shows the same text.
+
 # Cribl App Platform Developer Guide
 
 ## Versioning
