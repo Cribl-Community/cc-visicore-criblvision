@@ -1547,6 +1547,11 @@ button.multi-option {
   stroke-width: 4;
   transition: filter 0.1s;
 }
+/* An outline, so a down node doesn't depend on telling red from green. */
+.hm-down {
+  stroke: var(--critical);
+  stroke-width: 2;
+}
 .hm-hex:hover,
 .hm-hex:focus-visible {
   filter: brightness(1.35);

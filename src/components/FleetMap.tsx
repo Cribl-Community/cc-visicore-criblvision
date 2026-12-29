@@ -42,10 +42,10 @@ export function StackBar({ counts }: { counts: HealthCounts }) {
 }
 
 /** Status as a colored mark plus a word — the text itself stays in ink. */
-function Flag({ color, children }: { color: string; children: ReactNode }) {
+function Flag({ color, hollow = false, children }: { color: string; hollow?: boolean; children: ReactNode }) {
   return (
     <span className="flag">
-      <i style={{ background: color }} />
+      <i style={hollow ? { boxShadow: `inset 0 0 0 2px ${color}` } : { background: color }} />
       {children}
     </span>
   );
@@ -133,7 +133,7 @@ const Honeycomb = memo(function Honeycomb({
         return (
           <polygon
             key={node.id}
-            className="hm-hex"
+            className={`hm-hex${nodeHealthy(node) ? '' : ' hm-down'}`}
             points={corners.map(([x, y]) => `${(cx + x).toFixed(1)},${(cy + y).toFixed(1)}`).join(' ')}
             fill={colorOf(node)}
             role="button"
@@ -271,7 +271,7 @@ export function HostMap({
   const usageData = usage.data;
   const colorOf = useCallback(
     (w: WorkerNode): string => {
-      if (fill === 'health') return nodeHealthy(w) ? 'var(--ok)' : 'var(--critical)';
+      if (fill === 'health') return nodeHealthy(w) ? 'var(--ok)' : 'var(--surface)';
       return pctColor(fill === 'disk' ? diskPct(w) : (usageData?.get(w.id)?.[fill] ?? null));
     },
     [fill, usageData],
@@ -304,10 +304,7 @@ export function HostMap({
       <div className="hm-toolbar">
         <div className="hm-legend">
           {fill === 'health' ? (
-            <>
-              <Flag color="var(--ok)">Healthy</Flag>
-              <Flag color="var(--critical)">Unhealthy or disconnected</Flag>
-            </>
+            <Flag color="var(--ok)">Healthy</Flag>
           ) : (
             <>
               <span className="hm-scale">
@@ -323,6 +320,9 @@ export function HostMap({
               {needsUsage && connected.length > USAGE_MAX_NODES && <span>First {USAGE_MAX_NODES} nodes sampled</span>}
             </>
           )}
+          <Flag color="var(--critical)" hollow>
+            Unhealthy or disconnected
+          </Flag>
         </div>
         <div className="pill-tabs" role="group" aria-label="Color nodes by">
           {FILLS.map((f) => (
