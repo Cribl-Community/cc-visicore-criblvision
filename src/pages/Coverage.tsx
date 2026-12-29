@@ -30,7 +30,6 @@ const DEFAULT_SETTINGS: CoveragePrefs = {
   hostField: 'host',
 };
 
-/** Runs saved before 1.10.5 have no Online or Sent data. */
 function formatCount(value: number | undefined): string {
   return value?.toLocaleString() ?? '—';
 }
