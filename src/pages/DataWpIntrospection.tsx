@@ -126,7 +126,7 @@ export function DataWpIntrospection() {
 
   const inEventsState = byWp ? wpRows : inEvents;
   const inBytesState = byWp ? wpRows : inBytes;
-  const inNote = byWp ? `worker processes on ${selectedNode?.info.hostname ?? nodeId ?? '—'}` : 'split by input';
+  const inNote = byWp ? `worker processes on ${selectedNode?.info.hostname ?? nodeId ?? '—'}` : 'split by Source';
 
   return (
     <>
@@ -139,7 +139,7 @@ export function DataWpIntrospection() {
                 className={`pill-tab ${splitBy === 'input' ? 'active' : ''}`}
                 onClick={() => setSplitBy('input')}
               >
-                Input
+                Source
               </button>
               <button
                 className={`pill-tab ${splitBy === 'cribl_wp' ? 'active' : ''}`}

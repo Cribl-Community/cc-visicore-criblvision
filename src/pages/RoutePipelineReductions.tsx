@@ -178,7 +178,7 @@ export function RoutePipelineReductions() {
               <thead>
                 <tr>
                   <th className="no-sort">{entityLabel}</th>
-                  <th className="no-sort">Worker Group</th>
+                  <th className="no-sort">Group</th>
                   {isRoute && (
                     <>
                       <th className="no-sort num">Bytes In</th>

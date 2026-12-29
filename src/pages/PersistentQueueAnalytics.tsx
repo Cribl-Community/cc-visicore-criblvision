@@ -113,7 +113,7 @@ export function PersistentQueueAnalytics() {
                 <tr>
                   <th className="no-sort">Type</th>
                   <th className="no-sort">Persistent Queue</th>
-                  <th className="no-sort">Worker Group</th>
+                  <th className="no-sort">Group</th>
                   <th className="no-sort num">PQ Size</th>
                   <th className="no-sort num">Peak</th>
                   <th className="no-sort">Backpressure</th>

@@ -200,7 +200,7 @@ export function Overview() {
           accent={nodes?.healthy === nodes?.total ? 'var(--good)' : 'var(--critical)'}
           foot={
             <span>
-              {srcHealth.Red + dstHealth.Red} unhealthy IO · {errCount} err · {warnCount} warn
+              {srcHealth.Red + dstHealth.Red} unhealthy I/O · {errCount} errors · {warnCount} warnings
             </span>
           }
           onClick={() => navigate('/nodes')}

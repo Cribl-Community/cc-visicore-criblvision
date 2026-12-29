@@ -265,7 +265,7 @@ export function Nodes() {
                         {mixed ? (
                           <HealthBadge health="Yellow" label="Mixed versions" />
                         ) : g.behindLeader ? (
-                          <HealthBadge health="Yellow" label="Behind leader" />
+                          <HealthBadge health="Yellow" label="Behind Leader" />
                         ) : (
                           <HealthBadge health="Green" label="Aligned" />
                         )}

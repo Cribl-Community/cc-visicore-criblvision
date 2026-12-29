@@ -9,7 +9,7 @@ import { timeAgo } from '../lib/format';
 import { alertLabel, alertNotifications } from '../lib/alertCatalog';
 import { useNow } from '../hooks/useNow';
 
-const SEV_LABEL: Record<Severity, string> = { error: 'Error', warn: 'Warn', info: 'Info' };
+const SEV_LABEL: Record<Severity, string> = { error: 'Error', warn: 'Warning', info: 'Info' };
 const SEV_CLASS: Record<Severity, string> = {
   error: 'sev-error',
   warn: 'sev-warn',
@@ -156,7 +156,7 @@ export function Notifications() {
                   className={`pill-tab ${filter === f ? 'active' : ''}`}
                   onClick={() => setFilter(f)}
                 >
-                  {f === 'all' ? 'All' : `${SEV_LABEL[f]}s`}
+                  {f === 'all' ? 'All' : f === 'info' ? 'Info' : `${SEV_LABEL[f]}s`}
                 </button>
               ))}
             </div>

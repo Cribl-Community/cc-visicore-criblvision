@@ -50,7 +50,7 @@ function JobDetail({ job }: { job: JobWithGroup }) {
           <div className="dv mono" style={{ fontSize: 11.5 }}>{job.id}</div>
         </div>
         <div>
-          <div className="dk">Tasks (finished / failed / in flight)</div>
+          <div className="dk">Tasks (finished / failed / running)</div>
           <div className="dv">
             {tasks ? `${tasks.finished ?? 0} / ${tasks.failed ?? 0} / ${tasks.inFlight ?? 0}` : '—'}
           </div>
@@ -195,7 +195,7 @@ export function Jobs() {
           onClick={() => setFilter(filter === 'failed' ? 'all' : 'failed')}
         />
         <StatTile
-          label="In Flight"
+          label="Running"
           load={jobs}
           value={String(running.length)}
           accent="var(--series-in)"
