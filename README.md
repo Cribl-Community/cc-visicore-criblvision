@@ -7,7 +7,7 @@
 
 **Health monitoring for Cribl deployments.**
 
-![CriblVision — Deployment Overview](https://raw.githubusercontent.com/Cribl-Community/cc-visicore-criblvision/main/docs/overview.svg)
+![CriblVision's Overview page](https://raw.githubusercontent.com/Cribl-Community/cc-visicore-criblvision/main/tests/pages/overview.png)
 
 A Cribl App Platform app that gives Stream administrators a single, real‑time view of
 deployment health. Where the original [CriblVision Pack](https://packs.cribl.io/packs/cribl-criblvision-for-stream)
