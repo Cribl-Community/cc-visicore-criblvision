@@ -30,11 +30,12 @@ const DEFAULT_SETTINGS: CoveragePrefs = {
   hostField: 'host',
 };
 
-function formatCount(value: number): string {
-  return value.toLocaleString();
+/** Runs saved before 1.10.5 have no Online or Sent data. */
+function formatCount(value: number | undefined): string {
+  return value?.toLocaleString() ?? '—';
 }
 
-function percent(value: number, total: number): string {
+function percent(value = 0, total = 0): string {
   return total ? ((value / total) * 100).toFixed(1) + '%' : '—';
 }
 
@@ -303,8 +304,7 @@ export function Coverage() {
     summary && (activeSplit === 'category' || activeSplit === 'group_category')
       ? breakdown(expectedRows, summary.foundHosts, activeSplit)
       : [];
-  const groupTotals = runData?.totals ?? { deployed: 0, connected: 0, active: 0, online: 0 };
-  const runRangeId = settings.lastRun?.rangeId ?? range.id;
+  const { lastRun } = settings;
   const canRun =
     (expected ? expected.rows.length > 0 : Boolean(storedList)) &&
     settings.groups.length > 0 &&
@@ -471,63 +471,55 @@ export function Coverage() {
           {IS_DEMO && <span className="demo-badge">Generic demo data</span>}
         </div>
         {runError && <div className="error-banner" style={{ marginTop: 12 }}>{runError}</div>}
-        {!runData && settings.lastRun && (
-          <div className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>
-            Last run {new Date(settings.lastRun.at).toLocaleString()} over the {rangeText(settings.lastRun.rangeId)} ·
-            {' '}Expected {formatCount(settings.lastRun.expected)} · Deployed {formatCount(settings.lastRun.deployed)}
-            {settings.lastRun.online !== undefined && settings.lastRun.sent !== undefined && (
-              <>
-                {' '}· Sent data {formatCount(settings.lastRun.sent)} ({percent(settings.lastRun.sent, settings.lastRun.online)} of online)
-                {' '}· Online {formatCount(settings.lastRun.online)}
-              </>
-            )}
-            {' '}· Missing {formatCount(settings.lastRun.expected - settings.lastRun.found)}
-          </div>
-        )}
       </Card>
 
-      {runData && summary && (
+      {lastRun && (
         <>
           <div className="grid grid-6">
-            <StatTile label="Expected" value={formatCount(summary.expected)} accent="var(--accent)" foot="Hosts in the expected list" />
+            <StatTile label="Expected" value={formatCount(lastRun.expected)} accent="var(--accent)" foot="Hosts in the expected list" />
             <StatTile
               label="Deployed"
-              value={formatCount(groupTotals.deployed)}
+              value={formatCount(lastRun.deployed)}
               accent="var(--accent)"
               foot="Nodes in the selected groups, online or not"
             />
             <StatTile
-              label={`Sent data in the ${rangeText(runRangeId)}`}
-              value={formatCount(summary.distinctHosts)}
+              label={`Sent data in the ${rangeText(lastRun.rangeId)}`}
+              value={formatCount(lastRun.sent)}
               accent="var(--chart-1)"
-              foot={`Hosts the search returned. ${formatCount(summary.found)} are in the expected list.`}
+              foot={`Hosts the search returned. ${formatCount(lastRun.found)} are in the expected list.`}
             />
             <StatTile
               label="% of online sending data"
-              value={percent(summary.distinctHosts, groupTotals.online)}
+              value={percent(lastRun.sent, lastRun.online)}
               accent="var(--chart-1)"
               foot="Sent data ÷ Online"
             />
             <StatTile
-              label={`Online in the ${rangeText(runRangeId)}`}
-              value={formatCount(groupTotals.online)}
+              label={`Online in the ${rangeText(lastRun.rangeId)}`}
+              value={formatCount(lastRun.online)}
               accent="var(--accent)"
-              foot={`Nodes in the selected groups that checked in with the Leader. ${formatCount(groupTotals.connected)} are connected now.`}
+              foot={`Nodes in the selected groups that checked in with the Leader. ${formatCount(lastRun.connected)} were connected when it ran.`}
             />
             <StatTile
               label="Missing"
-              value={formatCount(summary.missingHosts.length)}
+              value={formatCount(lastRun.expected - lastRun.found)}
               accent="var(--chart-2)"
               foot="Expected hosts that sent no data. Many can be off."
             />
           </div>
           <div className="muted" style={{ fontSize: 12.5 }}>
-            Online and Sent data are two totals, not matched host by host, so select the same groups that the search covers.
+            Last run: {new Date(lastRun.at).toLocaleString()}, over the {rangeText(lastRun.rangeId)}.
+            {' '}Online and Sent data are two totals, not matched host by host, so select the same groups that the search covers.
             {' '}A search that reads saved results covers only the time those results cover.
             {' '}Online is too low if a fleet removes disconnected nodes sooner than the time range.
-            {range.id !== runRangeId && ' The time range changed. Run coverage again to update.'}
+            {range.id !== lastRun.rangeId && ' The time range changed. Run coverage again to update.'}
           </div>
+        </>
+      )}
 
+      {runData && summary && (
+        <>
           <Card title="Search results" note={formatCount(summary.searchRows) + ' rows → ' + formatCount(summary.distinctHosts) + ' distinct hosts'}>
             <div className="muted" style={{ fontSize: 12.5 }}>
               The search returned {formatCount(summary.distinctHosts)} hosts: {formatCount(summary.found)} are in the expected list and{' '}
