@@ -51,8 +51,8 @@ are removed the next time the page loads.
   priority is visible in Cribl Search, in the notification, and in the inbox. Change it
   from the Alerts page at any time — including on alerts you created outside the app.
 - **Scheduled Search Alerts.** The same page lists every scheduled search with a
-  notification in the workspace — trigger, schedule, where it notifies, active or
-  turned off — and lets you turn them off and on, label them, and drill in. Click any
+  notification in the workspace — when it fires, schedule, where it notifies, enabled or
+  disabled — and lets you disable and enable them, label them, and drill in. Click any
   row (here or in the catalog) to see the search behind the alert, **Run search** to see
   the rows it returns right now, and edit the query, look-back, schedule, and every
   notification option in place. The status switch is the on/off control: in the

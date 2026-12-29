@@ -1451,7 +1451,7 @@ export function SearchAlerts() {
         {PRIORITIES.map((p) => (
           <StatTile
             key={p}
-            label={`${p} Alerts Active`}
+            label={`${p} Alerts Enabled`}
             load={saved}
             value={String(count(p))}
             accent={PRIORITY_ACCENT[p]}
@@ -1587,7 +1587,7 @@ export function SearchAlerts() {
                           <Switch
                             on={on}
                             tone={live && !on ? 'warn' : undefined}
-                            label={on ? 'Enabled' : live ? 'Turned off' : 'Not enabled'}
+                            label={on ? 'Enabled' : live ? 'Disabled' : 'Not enabled'}
                             title={
                               on
                                 ? 'Click to disable — removes the scheduled search from Cribl Search'
@@ -1676,7 +1676,7 @@ export function SearchAlerts() {
                 checked={showOff}
                 onChange={(e) => setShowOff(e.target.checked)}
               />
-              Include turned-off alerts ({turnedOff})
+              Include disabled alerts ({turnedOff})
             </label>
             <div className="pill-tabs">
               {(['all', ...PRIORITIES, 'none'] as const).map((f) => (
@@ -1698,7 +1698,7 @@ export function SearchAlerts() {
                 <tr>
                   <th className="no-sort">Priority</th>
                   <th className="no-sort">Alert</th>
-                  <th className="no-sort">Trigger</th>
+                  <th className="no-sort">Fires When</th>
                   <th className="no-sort">Schedule</th>
                   <th className="no-sort">Notifies</th>
                   <th className="no-sort">Status</th>
@@ -1737,8 +1737,8 @@ export function SearchAlerts() {
                           <Switch
                             on={isActive(s)}
                             tone={isActive(s) ? undefined : 'warn'}
-                            label={isActive(s) ? 'Active' : 'Turned off'}
-                            title={isActive(s) ? 'Click to turn off the schedule' : 'Click to turn the schedule on'}
+                            label={isActive(s) ? 'Enabled' : 'Disabled'}
+                            title={isActive(s) ? 'Click to disable the schedule' : 'Click to enable the schedule'}
                             disabled={busy === s.id}
                             onClick={() => toggle(s)}
                           />
@@ -1751,7 +1751,7 @@ export function SearchAlerts() {
                               style={confirmRemove === s.id ? { color: 'var(--critical)' } : undefined}
                               onClick={() => remove(s.id)}
                             >
-                              {confirmRemove === s.id ? 'Confirm remove' : 'Remove'}
+                              {confirmRemove === s.id ? 'Confirm delete' : 'Delete'}
                             </button>
                           )}
                         </td>

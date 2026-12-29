@@ -117,7 +117,7 @@ function StreamAlerts() {
 
   async function submit() {
     setFormError('');
-    if (!effGroup) return setFormError('Pick a worker group.');
+    if (!effGroup) return setFormError('Pick a group.');
     if (!name) return setFormError(`Pick a ${condDef.object} to watch.`);
     if (!to.trim()) return setFormError('Enter a recipient email address.');
     const n: CriblNotification = {
@@ -187,7 +187,7 @@ function StreamAlerts() {
       <div className="grid grid-4">
         <StatTile label="Alerts Configured" load={alerts} value={String(rows.length)} accent="var(--accent)" />
         <StatTile
-          label="Active"
+          label="Enabled"
           load={alerts}
           value={String(active.length)}
           accent={active.length > 0 ? 'var(--good)' : 'var(--warning)'}
@@ -204,9 +204,9 @@ function StreamAlerts() {
         />
         <StatTile
           label="Delivery"
-          value={IS_DEMO ? 'demo' : 'via Cribl leader'}
+          value={IS_DEMO ? 'demo' : 'via Cribl Leader'}
           accent="var(--series-out)"
-          foot={<span>conditions evaluated server-side</span>}
+          foot={<span>Cribl checks the conditions</span>}
         />
       </div>
 
@@ -249,7 +249,7 @@ function StreamAlerts() {
                         <td>
                           <HealthBadge
                             health={n.disabled ? 'Unknown' : 'Green'}
-                            label={n.disabled ? 'Disabled' : 'Active'}
+                            label={n.disabled ? 'Disabled' : 'Enabled'}
                           />
                         </td>
                         <td style={{ whiteSpace: 'nowrap' }}>
@@ -316,7 +316,7 @@ function StreamAlerts() {
             </label>
 
             <label className="form-field">
-              <span className="dk">Worker group</span>
+              <span className="dk">Group</span>
               <select className="select" value={effGroup} onChange={(e) => setFormGroup(e.target.value)}>
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
