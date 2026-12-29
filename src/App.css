@@ -21,7 +21,6 @@
   --series-in: #3f8ae0;
   --series-out: #1fb98a;
   --series-3: #9085e9;
-  --series-drop: #f0645f;
 
   /* 8-slot categorical palette (fixed order, never cycled — validated via
      dataviz skill's validate_palette.js against this surface). Used for
@@ -69,7 +68,6 @@
   --series-in: #2a78d6;
   --series-out: #128a66;
   --series-3: #4a3aa7;
-  --series-drop: #d03b3b;
   --chart-1: #2a78d6;
   --chart-2: #eb6834;
   --chart-3: #1baf7a;
@@ -1329,7 +1327,7 @@ button.multi-option {
 }
 .group-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(50px, 1fr) auto;
+  grid-template-columns: minmax(0, 2fr) minmax(50px, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 7px 8px;
