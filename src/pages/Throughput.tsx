@@ -130,7 +130,7 @@ export function Throughput() {
           />
         </Card>
 
-        <Card title="Volume by Group" note="last 24h" load={totals}>
+        <Card title="Volume by Group" note={range.label} load={totals}>
           <div className="table-wrap">
             <table className="data">
               <thead>
