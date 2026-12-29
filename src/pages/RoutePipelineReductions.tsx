@@ -68,7 +68,7 @@ export function RoutePipelineReductions() {
 
   const breakdown = useMemo(() => {
     const acc = new Map<string, BreakdownRow>();
-    for (const r of series.data ?? []) {
+    for (const r of rows) {
       const name = r[idField];
       if (typeof name !== 'string' || !name) continue;
       const grp = typeof r.__worker_group === 'string' ? r.__worker_group : '(unknown)';
@@ -81,7 +81,7 @@ export function RoutePipelineReductions() {
       acc.set(key, cur);
     }
     return [...acc.values()].sort((a, b) => (isRoute ? b.bytesIn - a.bytesIn : b.eventsIn - a.eventsIn));
-  }, [series.data, idField, isRoute]);
+  }, [rows, idField, isRoute]);
 
   const dateAxis = range.rangeSeconds > 86400;
   const entityLabel = isRoute ? 'Route' : 'Pipeline';
