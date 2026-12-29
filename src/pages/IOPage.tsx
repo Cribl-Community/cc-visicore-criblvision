@@ -320,7 +320,7 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
         />
       )}
 
-      <div className="grid grid-3">
+      <div className="grid">
         <Card title="Health by Worker Group" note="click to focus" load={status}>
           <GroupHealthList
             rows={rows}
@@ -332,7 +332,6 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
         </Card>
         <Card
           title={`${isSource ? 'Sources' : 'Destinations'}`}
-          className="col-span-2"
           load={status}
           right={
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>

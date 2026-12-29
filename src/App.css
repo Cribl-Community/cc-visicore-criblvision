@@ -541,6 +541,7 @@ table.data tbody tr:last-child td {
   font-variant-numeric: tabular-nums;
 }
 .type-chip {
+  white-space: nowrap;
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface-3);
@@ -1136,7 +1137,7 @@ button.multi-option {
   .grid-4 {
     grid-template-columns: repeat(2, 1fr);
   }
-  .grid-3 {
+  .grid-3:where(:not(:has(> .stat))) {
     grid-template-columns: repeat(2, 1fr);
   }
 }
@@ -1329,9 +1330,9 @@ button.multi-option {
 
 /* ---- Worker-group lens: fleet map, per-group breakdown, node drawer ------ */
 .group-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 4px 18px;
 }
 .group-row {
   display: grid;
@@ -1637,7 +1638,7 @@ button.multi-option {
   color: var(--text);
   font-weight: 600;
 }
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .hm-row,
   .hm-nodes-only .hm-row {
     grid-template-columns: 1fr 1fr;
