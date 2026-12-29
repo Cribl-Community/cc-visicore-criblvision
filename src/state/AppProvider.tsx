@@ -52,11 +52,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Only groups that actually process data: stream + edge fleets.
         const usable = gs.filter((g) => g.type === 'stream' || g.type === 'edge');
         setGroups(usable);
+        setGroupsLoading(false);
       })
-      .finally(() => {
-        finishLoad();
-        if (alive) setGroupsLoading(false);
-      });
+      .finally(finishLoad);
     return () => {
       alive = false;
       finishLoad();
