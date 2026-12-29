@@ -9,6 +9,12 @@ export function nodeHealthy(w: WorkerNode): boolean {
   return w.status === 'healthy' && !w.disconnected;
 }
 
+/** Share of the node's disk in use; null when the node doesn't report it. */
+export function diskPct(w: WorkerNode): number | null {
+  const { totalDiskSpace, freeDiskSpace } = w.info;
+  return totalDiskSpace && freeDiskSpace != null ? (1 - freeDiskSpace / totalDiskSpace) * 100 : null;
+}
+
 /** 'Empty' = the group has no nodes, so nothing in it is running. */
 export type GroupStatus = Health | 'Empty';
 

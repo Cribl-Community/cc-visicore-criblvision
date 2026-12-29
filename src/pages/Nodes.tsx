@@ -14,7 +14,7 @@ import { useNodePage, NODE_PAGE_SIZE } from '../hooks/useNodePage';
 import { Card, StatTile, Loading, ErrorBanner, HealthBadge, Meter, Pager } from '../components/ui';
 import { Sparkline } from '../components/charts/Sparkline';
 import { HostMap, NodeDrawer } from '../components/FleetMap';
-import { summarizeGroups } from '../lib/fleet';
+import { diskPct, summarizeGroups } from '../lib/fleet';
 import { formatBytes, formatDuration, timeAgo } from '../lib/format';
 import type { WorkerNode } from '../api/types';
 import { useNow } from '../hooks/useNow';
@@ -338,10 +338,7 @@ export function Nodes() {
               </thead>
               <tbody>
                 {nodes.map((w) => {
-                  const diskPct =
-                    w.info.totalDiskSpace && w.info.freeDiskSpace
-                      ? (1 - w.info.freeDiskSpace / w.info.totalDiskSpace) * 100
-                      : 0;
+                  const disk = diskPct(w);
                   return (
                     <tr key={w.id} className="row-expandable" onClick={() => setOpenNode(w)}>
                       <td className="id-cell">{w.info.hostname ?? w.id.slice(0, 14)}</td>
@@ -361,9 +358,9 @@ export function Nodes() {
                       <td className="num">{w.info.totalmem ? formatBytes(w.info.totalmem) : '—'}</td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <Meter pct={diskPct} />
+                          <Meter pct={disk ?? 0} />
                           <span className="mono muted" style={{ fontSize: 11, width: 34 }}>
-                            {diskPct ? `${diskPct.toFixed(0)}%` : '—'}
+                            {disk != null ? `${disk.toFixed(0)}%` : '—'}
                           </span>
                         </div>
                       </td>

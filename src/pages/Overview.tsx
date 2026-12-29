@@ -17,7 +17,7 @@ import { Card, StatTile, BarList, Loading, ErrorBanner, HealthBadge, Meter, Page
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { HealthDonut } from '../components/charts/HealthDonut';
 import { HostMap, NodeDrawer } from '../components/FleetMap';
-import { summarizeGroups } from '../lib/fleet';
+import { diskPct, summarizeGroups } from '../lib/fleet';
 import { loadOverviewSnapshot, saveOverviewSnapshot, type TopEntry } from '../lib/overviewSnapshot';
 import type { WorkerNode } from '../api/types';
 import { toPoints, sumAlias, countHealth } from '../lib/metrics';
@@ -352,10 +352,6 @@ export function Overview() {
                 </thead>
                 <tbody>
                   {table.nodes.map((w) => {
-                    const disk =
-                      w.info.totalDiskSpace && w.info.freeDiskSpace
-                        ? (1 - w.info.freeDiskSpace / w.info.totalDiskSpace) * 100
-                        : 0;
                     return (
                       <tr key={w.id}>
                         <td className="id-cell">{w.info.hostname ?? w.id.slice(0, 12)}</td>
@@ -371,7 +367,7 @@ export function Overview() {
                         <td className="mono">{w.info.cpus ?? '—'}</td>
                         <td className="mono">{w.info.totalmem ? formatBytes(w.info.totalmem) : '—'}</td>
                         <td>
-                          <Meter pct={disk} />
+                          <Meter pct={diskPct(w) ?? 0} />
                         </td>
                         <td className="mono muted">{w.info.cribl?.version ?? '—'}</td>
                       </tr>

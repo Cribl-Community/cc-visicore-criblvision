@@ -8,7 +8,7 @@ import type { WorkerNode } from '../api/types';
 import { getNodeMetrics } from '../api/client';
 import { useAsync } from '../hooks/useAsync';
 import { countHealth, type HealthCounts } from '../lib/metrics';
-import { nodeHealthy, type FleetSummary, type GroupStatus, type GroupSummary } from '../lib/fleet';
+import { diskPct, nodeHealthy, type FleetSummary, type GroupStatus, type GroupSummary } from '../lib/fleet';
 import { formatBytes, timeAgo } from '../lib/format';
 import { HealthBadge, Meter } from './ui';
 import { Sparkline } from './charts/Sparkline';
@@ -83,11 +83,6 @@ const PCT_SCALE: { below: number; label: string; color: string }[] = [
 function pctColor(pct: number | null | undefined): string {
   if (pct == null) return NO_DATA;
   return PCT_SCALE.find((b) => pct < b.below)?.color ?? NO_DATA;
-}
-
-function diskPct(w: WorkerNode): number | null {
-  const { totalDiskSpace, freeDiskSpace } = w.info;
-  return totalDiskSpace && freeDiskSpace != null ? (1 - freeDiskSpace / totalDiskSpace) * 100 : null;
 }
 
 function nodeName(w: WorkerNode): string {
@@ -208,12 +203,12 @@ function IOHealth({ counts, failed }: { counts: HealthCounts; failed: boolean })
   if (failed) return <span className="muted">Could not load</span>;
   if (counts.total === 0) return <span className="muted">—</span>;
   return (
-        {counts.Yellow > 0 && <Flag color="var(--warning)">{counts.Yellow} warning</Flag>}
     <div className="hm-io">
       <StackBar counts={counts} />
       <span className="hm-io-text">
         {counts.Green} of {counts.total} healthy
         {counts.Red > 0 && <Flag color="var(--critical)">{counts.Red} unhealthy</Flag>}
+        {counts.Yellow > 0 && <Flag color="var(--warning)">{counts.Yellow} warning</Flag>}
       </span>
     </div>
   );
@@ -515,8 +510,7 @@ export function NodeDrawer({
 
   const now = useNow();
   const { info } = node;
-  const diskPct =
-    info.totalDiskSpace && info.freeDiskSpace != null ? (1 - info.freeDiskSpace / info.totalDiskSpace) * 100 : null;
+  const disk = diskPct(node);
   const points = history.data ?? [];
   const facts: [string, string][] = [
     ['Group', node.group],
@@ -569,9 +563,9 @@ export function NodeDrawer({
             <div className="dk">Disk used</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{ width: 150 }}>
-                <Meter pct={diskPct ?? 0} />
+                <Meter pct={disk ?? 0} />
               </div>
-              <span className="mono">{diskPct != null ? `${diskPct.toFixed(0)}%` : '—'}</span>
+              <span className="mono">{disk != null ? `${disk.toFixed(0)}%` : '—'}</span>
             </div>
           </div>
         </div>
