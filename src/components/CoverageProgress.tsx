@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { GroupCounts } from '../api/coverage';
+import { openDialog } from '../lib/dom';
 
 export interface CoverageProgressState {
   /** Hosts in the list being uploaded; null when the run uses the stored list. */
@@ -9,8 +10,6 @@ export interface CoverageProgressState {
   groups: number;
   counted: GroupCounts[];
 }
-
-const openDialog = (el: HTMLDialogElement | null) => el?.showModal();
 
 function Step({ label, detail, state }: { label: string; detail: string; state: 'waiting' | 'running' | 'done' }) {
   return (

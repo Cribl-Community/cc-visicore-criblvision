@@ -1243,20 +1243,12 @@ button.multi-option {
 }
 
 /* Enable-alert popup */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(0, 0, 0, 0.55);
-}
 .modal {
-  width: 100%;
+  width: calc(100% - 32px);
   max-width: 440px;
-  max-height: 100%;
+  max-height: calc(100% - 32px);
+  margin: auto;
+  color: inherit;
   overflow: auto;
   display: flex;
   flex-direction: column;
@@ -1266,13 +1258,13 @@ button.multi-option {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
 }
-.modal-locked {
-  width: calc(100% - 32px);
-  margin: auto;
-  color: inherit;
+.modal > form {
+  display: contents;
+}
+.modal::backdrop {
+  background: rgba(0, 0, 0, 0.55);
 }
 .modal-locked::backdrop {
-  background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(4px) grayscale(1);
   cursor: not-allowed;
 }

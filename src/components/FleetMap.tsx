@@ -3,7 +3,7 @@
 // configured per group — so these components roll health up to the group and
 // let a click scope the app to one group or open one node.
 
-import { Fragment, memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, memo, useCallback, useRef, useState, type ReactNode } from 'react';
 import type { WorkerNode } from '../api/types';
 import { getNodeMetrics } from '../api/client';
 import { useAsync } from '../hooks/useAsync';
@@ -503,12 +503,6 @@ export function NodeDrawer({
   onSelectGroup: (id: string) => void;
 }) {
   const history = useAsync(() => getNodeMetrics(node.id, NODE_HISTORY_SEC).catch(() => []), [node.id]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const now = useNow();
   const { info } = node;
   const disk = diskPct(node);
@@ -525,66 +519,62 @@ export function NodeDrawer({
   ];
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal node-drawer" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ fontWeight: 650, fontSize: 15, wordBreak: 'break-all' }}>{info.hostname ?? node.id}</span>
-          <HealthBadge
-            health={nodeHealthy(node) ? 'Green' : 'Red'}
-            label={node.disconnected ? 'Disconnected' : node.status}
-          />
-        </div>
-        <div className="detail-grid" style={{ padding: 0 }}>
-          {facts.map(([k, v]) => (
-            <div key={k}>
-              <div className="dk">{k}</div>
-              <div className="dv">{v}</div>
-            </div>
-          ))}
-        </div>
-        <div className="node-trends">
-          {(['cpu', 'memPct'] as const).map((key) => {
-            const values = points.map((p) => p[key]);
-            const last = [...values].reverse().find((v): v is number => v != null);
-            return (
-              <div key={key}>
-                <div className="dk">{key === 'cpu' ? 'CPU · last 10 min' : 'Memory · last 10 min'}</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {history.loading && !history.data ? (
-                    <span className="muted">…</span>
-                  ) : (
-                    <Sparkline values={values} width={150} height={32} />
-                  )}
-                  <span className="mono">{last != null ? `${last.toFixed(0)}%` : '—'}</span>
-                </div>
+    <dialog
+      className="modal node-drawer"
+      aria-label={`Node ${nodeName(node)}`}
+      ref={openDialog}
+      closedby="any"
+      onClose={onClose}
+    >
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <span style={{ fontWeight: 650, fontSize: 15, wordBreak: 'break-all' }}>{info.hostname ?? node.id}</span>
+        <HealthBadge
+          health={nodeHealthy(node) ? 'Green' : 'Red'}
+          label={node.disconnected ? 'Disconnected' : node.status}
+        />
+      </div>
+      <div className="detail-grid" style={{ padding: 0 }}>
+        {facts.map(([k, v]) => (
+          <div key={k}>
+            <div className="dk">{k}</div>
+            <div className="dv">{v}</div>
+          </div>
+        ))}
+      </div>
+      <div className="node-trends">
+        {(['cpu', 'memPct'] as const).map((key) => {
+          const values = points.map((p) => p[key]);
+          const last = [...values].reverse().find((v): v is number => v != null);
+          return (
+            <div key={key}>
+              <div className="dk">{key === 'cpu' ? 'CPU · last 10 min' : 'Memory · last 10 min'}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                {history.loading && !history.data ? (
+                  <span className="muted">…</span>
+                ) : (
+                  <Sparkline values={values} width={150} height={32} />
+                )}
+                <span className="mono">{last != null ? `${last.toFixed(0)}%` : '—'}</span>
               </div>
-            );
-          })}
-          <div>
-            <div className="dk">Disk used</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ width: 150 }}>
-                <Meter pct={disk ?? 0} />
-              </div>
-              <span className="mono">{disk != null ? `${disk.toFixed(0)}%` : '—'}</span>
             </div>
+          );
+        })}
+        <div>
+          <div className="dk">Disk used</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ width: 150 }}>
+              <Meter pct={disk ?? 0} />
+            </div>
+            <span className="mono">{disk != null ? `${disk.toFixed(0)}%` : '—'}</span>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button
-            className="btn"
-            onClick={() => {
-              onSelectGroup(node.group);
-              onClose();
-            }}
-          >
-            Show only {node.group}
-          </button>
-          <button className="btn btn-primary" onClick={onClose}>
-            Close
-          </button>
-        </div>
       </div>
-    </div>
+      <form method="dialog" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <button className="btn" onClick={() => onSelectGroup(node.group)}>
+          Show only {node.group}
+        </button>
+        <button className="btn btn-primary">Close</button>
+      </form>
+    </dialog>
   );
 }

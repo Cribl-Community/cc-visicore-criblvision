@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
 import { usePref } from '../lib/prefs';
@@ -1079,14 +1079,6 @@ function EnableDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
-
   // The subject and message headline carry the priority; keep them in step
   // unless they have been edited to something else.
   function changePriority(p: Priority) {
@@ -1116,13 +1108,14 @@ function EnableDialog({
   }
 
   return (
-    <div className="modal-backdrop" onClick={onCancel}>
+    <dialog
+      className="modal modal-wide"
+      aria-label={`${cloning ? 'Clone' : 'Enable'} ${template.name}`}
+      ref={openDialog}
+      closedby="any"
+      onClose={onCancel}
+    >
       <form
-        className="modal modal-wide"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${cloning ? 'Clone' : 'Enable'} ${template.name}`}
-        onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -1141,7 +1134,7 @@ function EnableDialog({
         {cloning && (
           <label className="form-field">
             <span className="dk">Name</span>
-            <input className="select" autoFocus value={name} onChange={(e) => changeName(e.target.value)} />
+            <input className="select" value={name} onChange={(e) => changeName(e.target.value)} />
           </label>
         )}
 
@@ -1168,7 +1161,7 @@ function EnableDialog({
         {error && <ErrorBanner message={error} />}
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button type="button" className="btn" onClick={onCancel}>
+          <button type="button" className="btn" onClick={(e) => e.currentTarget.closest('dialog')?.close()}>
             Cancel
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy}>
@@ -1176,7 +1169,7 @@ function EnableDialog({
           </button>
         </div>
       </form>
-    </div>
+    </dialog>
   );
 }
 
