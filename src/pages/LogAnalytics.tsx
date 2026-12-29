@@ -5,6 +5,7 @@ import { searchLogs } from '../api/client';
 import { Card, StatTile, Loading, ErrorBanner, ChipSelect, BarList } from '../components/ui';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { formatCount, formatTime } from '../lib/format';
+import { countByBucket } from '../lib/metrics';
 
 const LOG_LEVELS = ['error', 'warn', 'info', 'debug', 'silly'] as const;
 const DEFAULT_LEVELS = new Set<string>(['error', 'warn', 'info']);
@@ -64,20 +65,16 @@ export function LogAnalytics() {
 
   const timeSeries = useMemo(() => {
     const bucketMs = Math.max(1000, range.bucketSeconds * 1000);
-    const byBucket = new Map<number, Map<string, number>>();
-    for (const e of filtered) {
-      const bucketStart = Math.floor(e.time / bucketMs) * bucketMs;
-      const rec = byBucket.get(bucketStart) ?? new Map<string, number>();
-      rec.set(e.level, (rec.get(e.level) ?? 0) + 1);
-      byBucket.set(bucketStart, rec);
-    }
-    const times = [...byBucket.keys()].sort((a, b) => a - b);
+    // Newest first. The chart starts at the oldest line read, because older lines may exist that weren't read.
+    const lines = logs.data ?? [];
+    if (lines.length === 0) return [];
+    const startMs = Math.floor(lines[lines.length - 1].time / bucketMs) * bucketMs;
     return LOG_LEVELS.filter((l) => levels.has(l)).map((l) => ({
       name: LEVEL_LABEL[l],
       color: LEVEL_COLOR[l],
-      points: times.map((t) => ({ t, v: byBucket.get(t)?.get(l) ?? 0 })),
+      points: countByBucket(filtered.filter((e) => e.level === l).map((e) => e.time), startMs, lines[0].time, bucketMs),
     }));
-  }, [filtered, levels, range.bucketSeconds]);
+  }, [logs.data, filtered, levels, range.bucketSeconds]);
 
   const tableRows = useMemo(() => {
     const map = new Map<string, { level: string; channel: string; message: string; count: number; lastTime: number }>();

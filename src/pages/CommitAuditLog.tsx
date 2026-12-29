@@ -5,6 +5,7 @@ import { getCommitHistory, getCommitDetail, type CommitDetail, type DiffFileEntr
 import { Card, StatTile, Loading, ErrorBanner } from '../components/ui';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { formatCount, formatTime, formatDate, timeAgo } from '../lib/format';
+import { countByBucket } from '../lib/metrics';
 import { useNow } from '../hooks/useNow';
 
 const COMMIT_FETCH_COUNT = 300;
@@ -95,14 +96,9 @@ export function CommitAuditLog() {
   const timeSeries = useMemo(() => {
     // All fetched commits can span months, so those are counted per day.
     const bucketMs = allFetched ? 86_400_000 : Math.max(3600_000, range.bucketSeconds * 1000);
-    const byBucket = new Map<number, number>();
-    for (const c of filtered) {
-      const b = sinceMs + Math.floor((c.date - sinceMs) / bucketMs) * bucketMs;
-      byBucket.set(b, (byBucket.get(b) ?? 0) + 1);
-    }
-    const times = [...byBucket.keys()].sort((a, b) => a - b);
-    return [{ name: 'Commits', color: 'var(--accent)', points: times.map((t) => ({ t, v: byBucket.get(t) ?? 0 })) }];
-  }, [filtered, sinceMs, range.bucketSeconds, allFetched]);
+    const points = countByBucket(filtered.map((c) => c.date), sinceMs, now, bucketMs);
+    return [{ name: 'Commits', color: 'var(--accent)', points }];
+  }, [filtered, sinceMs, now, range.bucketSeconds, allFetched]);
 
   const authorCount = useMemo(
     () => new Set(filtered.map((c) => c.authorEmail || c.authorName)).size,

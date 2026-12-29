@@ -24,6 +24,19 @@ export function sumPointsByBucket(rows: MetricRow[], alias: string): ChartPoint[
   return [...byBucket.entries()].sort((a, b) => a[0] - b[0]).map(([t, v]) => ({ t, v }));
 }
 
+/** Count events per time bucket. Buckets without events count as 0, because charts space their points evenly. */
+export function countByBucket(times: number[], startMs: number, endMs: number, bucketMs: number): ChartPoint[] {
+  const points = Array.from({ length: Math.floor((endMs - startMs) / bucketMs) + 1 }, (_, i) => ({
+    t: startMs + i * bucketMs,
+    v: 0,
+  }));
+  for (const t of times) {
+    const point = points[Math.floor((t - startMs) / bucketMs)];
+    if (point) point.v++;
+  }
+  return points;
+}
+
 export interface SplitSeries {
   id: string;
   points: ChartPoint[];
