@@ -205,7 +205,9 @@ export function RoutePipelineReductions() {
                   return (
                     <tr key={`${r.name}::${r.group}`}>
                       <td className="id-cell" title={r.name}>{r.name}</td>
-                      <td className="muted">{r.group}</td>
+                      <td>
+                        <span className="type-chip">{r.group}</span>
+                      </td>
                       {isRoute && (
                         <>
                           <td className="num">{formatBytes(r.bytesIn)}</td>

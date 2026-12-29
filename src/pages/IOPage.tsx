@@ -391,7 +391,9 @@ export function IOPage({ kind }: { kind: 'source' | 'destination' }) {
                             <span className={`row-caret ${isOpen ? 'open' : ''}`}>▶</span>
                             {r.id}
                           </td>
-                          <td className="muted">{r.group}</td>
+                          <td>
+                            <span className="type-chip">{r.group}</span>
+                          </td>
                           <td>
                             <span className="type-chip">{r.type}</span>
                           </td>

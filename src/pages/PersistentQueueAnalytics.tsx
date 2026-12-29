@@ -126,7 +126,9 @@ export function PersistentQueueAnalytics() {
                       <span className="type-chip">{r.type}</span>
                     </td>
                     <td className="id-cell" title={r.id}>{r.id}</td>
-                    <td className="muted">{r.group}</td>
+                    <td>
+                      <span className="type-chip">{r.group}</span>
+                    </td>
                     <td className="num">{formatBytes(r.pqBytes)}</td>
                     <td className="muted num">{formatBytes(r.pqPeakBytes)}</td>
                     <td>

@@ -176,7 +176,9 @@ export function RouteHealthPage() {
                     <td className="id-cell" title={r.routeId}>
                       {r.name}
                     </td>
-                    <td className="muted">{r.workerGroup}</td>
+                    <td>
+                      <span className="type-chip">{r.workerGroup}</span>
+                    </td>
                     <td>
                       <HealthBadge
                         health={r.status === 'stalled' ? 'Red' : 'Green'}
