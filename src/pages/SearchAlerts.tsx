@@ -1240,7 +1240,8 @@ export function SearchAlerts() {
   );
   const active = alerts.filter(isActive);
   const count = (p: Priority) => active.filter((s) => priorityOf(s.name) === p).length;
-  const installed = ALERT_CATALOG.filter((t) => byId.has(t.id)).length;
+  const enabledIds = useMemo(() => new Set((saved.data ?? []).filter(isActive).map((s) => s.id)), [saved.data]);
+  const enabledCount = ALERT_CATALOG.filter((t) => enabledIds.has(t.id)).length;
   const catalog = useMemo(
     () =>
       ALERT_CATALOG.filter((t) => {
@@ -1249,11 +1250,11 @@ export function SearchAlerts() {
         const priority = live ? priorityOf(live.name) : t.priority;
         return (
           (catPriority === 'all' || priority === catPriority) &&
-          (catStatus === 'all' || (catStatus === 'enabled') === !!live) &&
+          (catStatus === 'all' || (catStatus === 'enabled') === enabledIds.has(t.id)) &&
           (catCategory === 'all' || t.category === catCategory)
         );
       }),
-    [byId, catPriority, catStatus, catCategory],
+    [byId, enabledIds, catPriority, catStatus, catCategory],
   );
 
   const rows = useMemo(() => {
@@ -1463,7 +1464,7 @@ export function SearchAlerts() {
         ))}
         <StatTile
           label="Catalog Enabled"
-          value={`${installed} / ${ALERT_CATALOG.length}`}
+          value={`${enabledCount} / ${ALERT_CATALOG.length}`}
           accent="var(--accent)"
           active={catStatus === 'enabled'}
           onClick={() => setCatStatus(catStatus === 'enabled' ? 'all' : 'enabled')}
