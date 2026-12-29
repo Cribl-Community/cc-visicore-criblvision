@@ -59,8 +59,9 @@ npm run lint       # oxlint
 npm run package    # build + create the installable app archive (bumps version)
 ```
 
-When a change bumps the version, update the README's **Release versions** table in the same
-pull request: one short line per minor version.
+A pull request that changes the version also adds that version to `CHANGELOG.md`. The rules
+are under **Release Notes** in
+[AGENTS.md](https://github.com/Cribl-Community/cc-visicore-criblvision/blob/main/AGENTS.md).
 
 Install the resulting archive from **Cribl → Manage → App Platform**. Once installed,
 `window.CRIBL_API_URL` is present and the app switches to live data automatically.

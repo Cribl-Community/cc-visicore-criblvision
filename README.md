@@ -147,18 +147,10 @@ Leader's own log. Coverage keeps one expected-host list per workspace; each uplo
 replaces it for everyone, and the page shows who uploaded the current list and when.
 Everyone who uses the app shares its Coverage settings.
 
-## Release versions
+## Release Notes
 
-| Version | Changes |
-| --- | --- |
-| 1.10 | The per-node health bar fits on narrower screens. Coverage tab: upload an expected-host list to see missing hosts and the most affected groups. |
-| 1.9 | Faster loading on large deployments. Sources and Destinations show health per node, and split failing nodes into those still sending data and those sending none. Calmer auto-refresh. |
-| 1.5 – 1.8 | Alert catalog with an on/off switch per alert, notification options, ServiceNow webhooks and target tests. Overview host map and node-log drill-ins. |
-| 1.4 | Six dashboards ported from CriblVision for Splunk. |
-| 1.1 – 1.3 | First releases: the core monitoring pages, native email alerts and saved preferences. Renamed CriblVision in 1.3. |
-
-Full notes for each release are on the
-[releases page](https://github.com/Cribl-Community/cc-visicore-criblvision/releases).
+What changed in each version:
+[CHANGELOG.md](https://github.com/Cribl-Community/cc-visicore-criblvision/blob/main/CHANGELOG.md).
 
 ## Development
 
