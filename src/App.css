@@ -420,10 +420,16 @@ input.select:not([type='file']) {
   color: var(--good);
 }
 .delta-down {
-  color: var(--critical);
+  color: var(--warning);
 }
 .delta-flat {
   color: var(--muted);
+}
+.stat-foot [class^='delta-'] {
+  white-space: nowrap;
+}
+.critical {
+  color: var(--critical);
 }
 .stat-accent {
   width: 4px;

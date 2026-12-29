@@ -67,7 +67,7 @@ export function Throughput() {
           label="Data Reduction"
           load={tp}
           value={formatPct(reductionPct(bytesIn, bytesOut))}
-          accent="var(--good)"
+          accent={bytesIn >= bytesOut ? 'var(--good)' : 'var(--warning)'}
           foot={<span>{formatBytes(bytesIn)} → {formatBytes(bytesOut)}</span>}
         />
         <StatTile

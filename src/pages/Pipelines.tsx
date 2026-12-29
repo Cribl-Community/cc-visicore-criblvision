@@ -150,7 +150,7 @@ export function Pipelines() {
                         <td className={`num ${pct > 0.5 ? 'delta-down' : ''}`}>
                           {pct > 0 ? `${(pct * 100).toFixed(1)}%` : '—'}
                         </td>
-                        <td className={`num ${r.errors > 0 ? 'delta-down' : ''}`}>
+                        <td className={`num ${r.errors > 0 ? 'critical' : ''}`}>
                           {r.errors > 0 ? formatCount(r.errors) : '—'}
                         </td>
                         <td>

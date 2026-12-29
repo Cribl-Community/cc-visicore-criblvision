@@ -183,7 +183,7 @@ export function RouteHealthPage() {
                         label={r.status === 'stalled' ? 'Stalled' : 'Active'}
                       />
                     </td>
-                    <td className={`num ${r.status === 'stalled' ? 'delta-down' : ''}`}>
+                    <td className={`num ${r.status === 'stalled' ? 'critical' : ''}`}>
                       {r.status === 'stalled' ? formatDuration(r.gapSeconds) : '—'}
                     </td>
                     <td className="muted">{timeAgo(r.lastDataTime * 1000, now)}</td>

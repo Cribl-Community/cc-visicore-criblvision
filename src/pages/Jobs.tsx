@@ -278,7 +278,7 @@ export function Jobs() {
                         <HealthBadge health={stateHealth(state)} label={state} />
                       </td>
                       <td className="num">{tasks?.count ?? '—'}</td>
-                      <td className={`num ${(tasks?.failed ?? 0) > 0 ? 'delta-down' : ''}`}>
+                      <td className={`num ${(tasks?.failed ?? 0) > 0 ? 'critical' : ''}`}>
                         {tasks?.failed || '—'}
                       </td>
                       <td className="num">

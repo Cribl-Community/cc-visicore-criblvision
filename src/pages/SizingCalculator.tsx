@@ -214,7 +214,7 @@ export function SizingCalculator() {
                     <td className="num">{formatBytes(d.inBytes)}</td>
                     <td className="num">{formatBytes(d.outBytes)}</td>
                     <td className="num">{formatBytes(d.total)}</td>
-                    <td className={`num ${d.wpRequired > wpCount ? 'delta-down' : ''}`}>{d.wpRequired}</td>
+                    <td className={`num ${d.wpRequired > wpCount ? 'critical' : ''}`}>{d.wpRequired}</td>
                   </tr>
                 ))}
               </tbody>
