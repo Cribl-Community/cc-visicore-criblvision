@@ -144,11 +144,8 @@ export function SizingCalculator() {
         </div>
 
         <div className="muted" style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.5 }}>
-          Estimates whether this node's current worker-process count is sufficient for its observed
-          throughput, using Cribl's published per-vCPU capacity assumption — it doesn't account for
-          pipeline processing cost. It also doesn't include an event-loop-utilization (eluPerc) check,
-          since that value only appears in Cribl's internal log lines rather than a REST metric, and
-          this app only has API access.{' '}
+          Estimates whether this node has enough worker processes for its traffic, using Cribl's
+          published capacity per vCPU. It doesn't count the cost of pipeline processing.{' '}
           <a href="https://docs.cribl.io/stream/scaling/" target="_top" rel="noreferrer">
             Sizing &amp; Scaling docs ↗
           </a>

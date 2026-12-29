@@ -134,7 +134,7 @@ export function CommitAuditLog() {
             <span className="control-label">Search Author / Message</span>
             <input
               className="select"
-              placeholder="e.g. j.woger, syslog-clean…"
+              placeholder="e.g. jsmith, syslog-clean…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               style={{ width: '100%', maxWidth: 320 }}
@@ -153,10 +153,8 @@ export function CommitAuditLog() {
           </div>
         </div>
         <div className="muted" style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.5 }}>
-          Shows the config git commit history (<code>GET /version</code>) — there's no deploy-history
-          API (deploying is a write-only action), so this covers commits only, not which worker groups
-          have actually deployed a given one. <code>/version</code> has no time-range param, so this
-          fetches the {COMMIT_FETCH_COUNT} most recent commits and filters to the selected range above.
+          Shows configuration commits. Cribl doesn't record which groups have deployed each one. The page
+          reads the {COMMIT_FETCH_COUNT} most recent commits and shows those in the selected time range.
         </div>
       </Card>
 
