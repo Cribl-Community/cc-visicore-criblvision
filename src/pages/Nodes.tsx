@@ -39,7 +39,6 @@ interface GroupDrift {
   behindLeader: boolean;
 }
 
-/** True when any of these versions isn't the Leader's. */
 function isBehindLeader(versions: string[], leaderVersion: string | undefined): boolean {
   const leaderShort = leaderVersion?.split('-')[0];
   return !!leaderShort && versions.some((v) => v.split('-')[0] !== leaderShort);
