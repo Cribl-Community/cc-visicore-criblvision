@@ -197,13 +197,7 @@ export function Overview() {
               ? `${nodes.healthy.toLocaleString()}/${nodes.total.toLocaleString()}`
               : '—'
           }
-          accent={
-            errCount > 0 || srcHealth.Red + dstHealth.Red > 0
-              ? 'var(--critical)'
-              : warnCount > 0 || failedGroups.length > 0
-                ? 'var(--warning)'
-                : 'var(--good)'
-          }
+          accent={nodes?.healthy === nodes?.total ? 'var(--good)' : 'var(--critical)'}
           foot={
             <span>
               {srcHealth.Red + dstHealth.Red} unhealthy IO · {errCount} err · {warnCount} warn
