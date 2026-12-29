@@ -65,8 +65,13 @@ pull request: one short line per minor version.
 Install the resulting archive from **Cribl → Manage → App Platform**. Once installed,
 `window.CRIBL_API_URL` is present and the app switches to live data automatically.
 
-Every pull request runs `npm run lint`, `npm run build` and, when a test script exists,
-`npm test` ([PR checks](https://github.com/Cribl-Community/cc-visicore-criblvision/blob/main/.github/workflows/pr-checks.yml)).
+Every pull request runs `npm run lint`, `npm run build`, `npm test` and `npm run test:pages`
+([PR checks](https://github.com/Cribl-Community/cc-visicore-criblvision/blob/main/.github/workflows/pr-checks.yml)).
+
+`tests/pages/` holds one approved picture of each page, taken with the demo data. The check
+fails when a page looks different. If you meant to change it, download `page-screenshots`
+from the failed check, copy each `<page>-actual.png` over `tests/pages/<page>.png`, and
+commit it. The pull request then shows the old and new pictures side by side.
 
 ## Structure
 
