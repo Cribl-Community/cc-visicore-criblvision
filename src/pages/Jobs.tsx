@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { useApp, useGroupIds } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
 import { getJobs, getJobErrors, streamLink, type JobWithGroup } from '../api/client';
-import type { JobError } from '../api/types';
+import type { Health, JobError } from '../api/types';
 import { Card, StatTile, Loading, ErrorBanner, HealthBadge } from '../components/ui';
 import { formatBytes, formatCount, formatTime, timeAgo } from '../lib/format';
 import { useNow } from '../hooks/useNow';
@@ -25,8 +25,9 @@ function jobState(j: JobWithGroup): string {
   return state;
 }
 
-function stateHealth(s: string): 'Green' | 'Yellow' | 'Red' {
-  if (s === 'failed' || s === 'failed tasks' || s === 'cancelled') return 'Red';
+function stateHealth(s: string): Health {
+  if (s === 'failed' || s === 'failed tasks') return 'Red';
+  if (s === 'cancelled') return 'Unknown';
   if (s === 'finished') return 'Green';
   return 'Yellow'; // running / pending / initializing
 }
