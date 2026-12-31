@@ -60,7 +60,7 @@ export function PersistentQueueAnalytics() {
   }, [pq.data]);
 
   const totalPQBytes = useMemo(
-    () => [...(pq.data?.[0] ?? []), ...(pq.data?.[1] ?? [])].reduce((a, s) => a + s.pqBytes, 0),
+    () => (pq.data ?? []).flat().reduce((a, s) => a + s.pqBytes, 0),
     [pq.data],
   );
   const backpressuredCount = useMemo(() => engaged.filter((s) => s.backpressureNow).length, [engaged]);
