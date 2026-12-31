@@ -33,37 +33,12 @@ import { useNow } from '../hooks/useNow';
 const NAV = [
   { to: '/', label: 'Overview', Icon: IconOverview },
   { to: '/throughput', label: 'Throughput', Icon: IconThroughput },
-  {
-    to: '/data-wp-introspection',
-    label: 'Data WP Introspection',
-    Icon: IconIntrospect,
-  },
-  {
-    to: '/sizing-calculator',
-    label: 'Sizing Calculator',
-    Icon: IconSizing,
-  },
-  {
-    to: '/log-analytics',
-    label: 'Log Analytics',
-    Icon: IconLogs,
-  },
-  {
-    to: '/commit-audit-log',
-    label: 'Commit Audit Log',
-    Icon: IconCommit,
-    ignores: ['group'],
-  },
-  {
-    to: '/persistent-queue-analytics',
-    label: 'Persistent Queue Analytics',
-    Icon: IconQueue,
-  },
-  {
-    to: '/route-pipeline-reductions',
-    label: 'Route/Pipeline Reductions',
-    Icon: IconReduction,
-  },
+  { to: '/data-wp-introspection', label: 'Data WP Introspection', Icon: IconIntrospect },
+  { to: '/sizing-calculator', label: 'Sizing Calculator', Icon: IconSizing },
+  { to: '/log-analytics', label: 'Log Analytics', Icon: IconLogs },
+  { to: '/commit-audit-log', label: 'Commit Audit Log', Icon: IconCommit, ignores: ['group'] },
+  { to: '/persistent-queue-analytics', label: 'Persistent Queue Analytics', Icon: IconQueue },
+  { to: '/route-pipeline-reductions', label: 'Route/Pipeline Reductions', Icon: IconReduction },
   { to: '/sources', label: 'Sources', Icon: IconSources },
   { to: '/routes', label: 'Routes', Icon: IconRoutes },
   { to: '/pipelines', label: 'Pipelines', Icon: IconPipelines },
@@ -77,12 +52,7 @@ const NAV = [
     sub: [{ to: '/nodes/coverage', label: 'Coverage', Icon: IconCoverage, ignores: ['group'] }],
   },
   { to: '/alerts', label: 'Alerts', Icon: IconMail, ignores: ['range'] },
-  {
-    to: '/notifications',
-    label: 'Notifications',
-    Icon: IconBell,
-    ignores: ['group', 'range'],
-  },
+  { to: '/notifications', label: 'Notifications', Icon: IconBell, ignores: ['group', 'range'] },
   { to: '/value', label: 'Data Value', Icon: IconValue, ignores: ['group', 'range'] },
 ];
 
