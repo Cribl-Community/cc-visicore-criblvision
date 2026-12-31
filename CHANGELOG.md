@@ -1,6 +1,6 @@
 # Release Notes
 
-## Version 1.11.0 - 2026-12-29
+## Version 1.11.0 - 2026-12-31
 
 - Coverage shows the results of its last run as tiles as soon as you open it.
 - A thin moving bar shows when new numbers are loading. The old ones stay on screen, even if a load fails.
@@ -11,7 +11,7 @@
 - Every page has the same look, with text that's easier to read in dark and light. Nothing depends on color alone.
 - Each page, status and setting has one name everywhere in the app.
 - Rows, headings and pop-ups work with the keyboard.
-- Backend: fixed issues and release process improvements.
+- Backend: fixed issues, dependency updates and release process improvements.
 
 ## Version 1.10.8 - 2026-12-27
 
