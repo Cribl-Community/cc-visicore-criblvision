@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useApp, useGroupIds } from '../state/AppContext';
 import { useAsync } from '../hooks/useAsync';
 import { searchLogs } from '../api/client';
-import { Card, StatTile, Loading, ErrorBanner, ChipSelect, BarList } from '../components/ui';
+import { Card, StatTile, ChipSelect, BarList } from '../components/ui';
 import { TimeSeriesChart } from '../components/charts/TimeSeriesChart';
 import { formatCount, formatTime } from '../lib/format';
 
@@ -131,6 +131,7 @@ export function LogAnalytics() {
       <div className="grid grid-4">
         <StatTile
           label="Log Lines"
+          load={logs}
           value={formatCount(filtered.length)}
           accent="var(--accent)"
           foot={<span>{range.label.toLowerCase()}</span>}
@@ -139,6 +140,7 @@ export function LogAnalytics() {
         />
         <StatTile
           label="Errors"
+          load={logs}
           value={formatCount(errorCount)}
           accent={errorCount > 0 ? 'var(--critical)' : 'var(--good)'}
           active={onlyLevel === 'error'}
@@ -146,40 +148,29 @@ export function LogAnalytics() {
         />
         <StatTile
           label="Warnings"
+          load={logs}
           value={formatCount(warnCount)}
           accent={warnCount > 0 ? 'var(--warning)' : 'var(--good)'}
           active={onlyLevel === 'warn'}
           onClick={() => setLevels(onlyLevel === 'warn' ? DEFAULT_LEVELS : new Set(['warn']))}
         />
-        <StatTile label="Distinct Channel / Message Pairs" value={formatCount(tableRows.length)} accent="var(--series-3)" />
+        <StatTile label="Distinct Channel / Message Pairs" load={logs} value={formatCount(tableRows.length)} accent="var(--series-3)" />
       </div>
 
-      <Card title="Log Level Breakdown Over Time" note={range.label}>
-        {logs.loading && !logs.data ? (
-          <Loading height={260} />
-        ) : logs.error ? (
-          <ErrorBanner message={logs.error} />
-        ) : (
-          <TimeSeriesChart height={260} valueFormat={formatCount} dateAxis={dateAxis} series={timeSeries} />
-        )}
+      <Card title="Log Level Breakdown Over Time" note={range.label} load={logs}>
+        <TimeSeriesChart height={260} valueFormat={formatCount} dateAxis={dateAxis} series={timeSeries} />
       </Card>
 
-      <Card title="Log Level Breakdown" note="totals over the selected window">
-        {logs.loading && !logs.data ? (
-          <Loading height={160} />
-        ) : (
-          <BarList
-            items={totalByLevel}
-            colorFor={(id) => LEVEL_COLOR[totalByLevel.find((r) => r.id === id)?.level ?? 'info']}
-            formatValue={formatCount}
-          />
-        )}
+      <Card title="Log Level Breakdown" note="totals over the selected window" load={logs}>
+        <BarList
+          items={totalByLevel}
+          colorFor={(id) => LEVEL_COLOR[totalByLevel.find((r) => r.id === id)?.level ?? 'info']}
+          formatValue={formatCount}
+        />
       </Card>
 
-      <Card title="Channel / Message Breakdown" note={`top ${MAX_TABLE_ROWS} by count`}>
-        {logs.loading && !logs.data ? (
-          <Loading height={200} />
-        ) : tableRows.length === 0 ? (
+      <Card title="Channel / Message Breakdown" note={`top ${MAX_TABLE_ROWS} by count`} load={logs}>
+        {tableRows.length === 0 ? (
           <div className="center-state" style={{ height: 120 }}>No matching log lines</div>
         ) : (
           <div className="table-wrap">
@@ -215,15 +206,14 @@ export function LogAnalytics() {
 
       <Card
         title="Raw Events"
+        load={logs}
         note={
           filtered.length > MAX_RAW_ROWS
             ? `newest ${MAX_RAW_ROWS} of ${formatCount(filtered.length)}`
             : `${formatCount(filtered.length)} lines`
         }
       >
-        {logs.loading && !logs.data ? (
-          <Loading height={240} />
-        ) : rawRows.length === 0 ? (
+        {rawRows.length === 0 ? (
           <div className="center-state" style={{ height: 120 }}>No matching log lines</div>
         ) : (
           <div className="log-lines" style={{ maxHeight: 480 }}>

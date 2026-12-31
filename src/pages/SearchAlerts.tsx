@@ -54,7 +54,7 @@ import {
   type WebhookSpec,
 } from '../lib/webhookTargets';
 import { isTestSearch, sweepTestSearches, testNotificationTarget } from '../lib/targetTest';
-import { Card, StatTile, Loading, ErrorBanner } from '../components/ui';
+import { Card, StatTile, ErrorBanner } from '../components/ui';
 
 const templateById = new Map(ALERT_CATALOG.map((t) => [t.id, t]));
 
@@ -1451,6 +1451,7 @@ export function SearchAlerts() {
           <StatTile
             key={p}
             label={`${p} Alerts Active`}
+            load={saved}
             value={String(count(p))}
             accent={PRIORITY_ACCENT[p]}
             active={filter === p && catPriority === p}
@@ -1463,6 +1464,7 @@ export function SearchAlerts() {
         ))}
         <StatTile
           label="Catalog Enabled"
+          load={saved}
           value={`${installed} / ${ALERT_CATALOG.length}`}
           accent="var(--accent)"
           active={catStatus === 'enabled'}
@@ -1480,6 +1482,7 @@ export function SearchAlerts() {
 
       <Card
         title="Alert Catalog"
+        load={saved}
         right={
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <select
@@ -1519,12 +1522,7 @@ export function SearchAlerts() {
           </div>
         }
       >
-        {saved.loading && !saved.data ? (
-          <Loading />
-        ) : saved.error ? (
-          <ErrorBanner message={saved.error} />
-        ) : (
-          <div className="table-wrap">
+        <div className="table-wrap">
             <table className="data">
               <thead>
                 <tr>
@@ -1654,8 +1652,7 @@ export function SearchAlerts() {
                 )}
               </tbody>
             </table>
-          </div>
-        )}
+        </div>
         <div className="muted" style={{ fontSize: 11.5, paddingTop: 10 }}>
           Enabling an alert creates a scheduled search in Cribl Search that reads Cribl's built-in
           internal metrics and Leader logs across every worker group and notifies you by system
@@ -1666,6 +1663,7 @@ export function SearchAlerts() {
 
       <Card
         title="Scheduled Search Alerts"
+        load={saved}
         right={
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
             <label
@@ -1693,10 +1691,7 @@ export function SearchAlerts() {
           </div>
         }
       >
-        {saved.loading && !saved.data ? (
-          <Loading />
-        ) : saved.error ? null : (
-          <div className="table-wrap">
+        <div className="table-wrap">
             <table className="data">
               <thead>
                 <tr>
@@ -1795,8 +1790,7 @@ export function SearchAlerts() {
                 )}
               </tbody>
             </table>
-          </div>
-        )}
+        </div>
         {savedSearchesLink() && (
           <div style={{ paddingTop: 10 }}>
             <a

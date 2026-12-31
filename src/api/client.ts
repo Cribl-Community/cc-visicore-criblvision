@@ -94,18 +94,28 @@ const IN_OUT_AGGS = [
 // Low-level transport
 // ---------------------------------------------------------------------------
 
+/** An error written for an administrator. The browser console gets the technical details. */
+export async function requestError(res: Response): Promise<Error> {
+  console.error(res.status, res.url, await res.text().catch(() => ''));
+  return new Error(
+    res.status === 401 || res.status === 403
+      ? "You don't have access to this in Cribl. Ask your Cribl administrator."
+      : `Cribl couldn't complete this request (error ${res.status}). Try again in a minute.`,
+  );
+}
+
 /**
  * Shared by apiGet, apiPost, apiPatch and apiDelete: sends JSON, goes through the
- * shared limiter, and turns any non-2xx answer into an error that names the call.
+ * shared limiter, and turns any non-2xx answer into an error.
  */
-async function api(method: string, path: string, body?: unknown): Promise<Response> {
+export async function api(method: string, path: string, body?: unknown): Promise<Response> {
   const init: RequestInit = { method, headers: { accept: 'application/json' } };
   if (body !== undefined) {
     (init.headers as Record<string, string>)['content-type'] = 'application/json';
     init.body = JSON.stringify(body);
   }
   const res = await limitedFetch(`${API_URL}${path}`, init);
-  if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${res.statusText}`);
+  if (!res.ok) throw await requestError(res);
   return res;
 }
 
@@ -1138,9 +1148,10 @@ const SEARCH_PAGE_ROWS = 10_000;
 
 /** Cribl wraps query errors as a JSON string inside `message`; dig the text out. */
 async function searchError(res: Response): Promise<string> {
+  const unexplained = `Cribl couldn't run this search (error ${res.status}).`;
   try {
     const { message } = (await res.json()) as { message?: string };
-    if (!message) return `Search failed → ${res.status} ${res.statusText}`;
+    if (!message) return unexplained;
     try {
       const inner = JSON.parse(message) as { message?: string };
       return inner.message ?? message;
@@ -1148,7 +1159,7 @@ async function searchError(res: Response): Promise<string> {
       return message;
     }
   } catch {
-    return `Search failed → ${res.status} ${res.statusText}`;
+    return unexplained;
   }
 }
 
@@ -1242,7 +1253,7 @@ export async function runSearch(
       abortIfCancelled(id);
       throw err;
     }
-    if (!res.ok) throw new Error(`GET ${job}/results → ${res.status} ${res.statusText}`);
+    if (!res.ok) throw await requestError(res);
     const [header, ...lines] = (await res.text()).split('\n').filter((l) => l.trim());
     total ??= (JSON.parse(header ?? '{}') as { totalEventCount?: number }).totalEventCount;
     for (const l of lines) rows.push(JSON.parse(l) as Record<string, unknown>);

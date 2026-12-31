@@ -661,8 +661,7 @@ export function Coverage() {
                 {checkInLoad.loading
                   ? 'Asking the Leader for last check-ins…'
                   : checkInLoad.error
-                    ? // Only the status: the full message holds the request, with host names.
-                      `Could not read last check-ins, so every missing host is shown. ${checkInLoad.error.split('→').pop()}`
+                    ? `Could not read last check-ins, so every missing host is shown. ${checkInLoad.error}`
                     : "No record means the Leader doesn't list the host."}
               </div>
             )}

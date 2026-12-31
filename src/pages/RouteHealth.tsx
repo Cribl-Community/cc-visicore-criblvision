@@ -5,7 +5,7 @@ import { getRouteSeries, streamLink } from '../api/client';
 import type { MetricRow } from '../api/types';
 import { analyzeRoutes, type RouteHealth as RouteRow } from '../lib/routeHealth';
 import { usePref } from '../lib/prefs';
-import { Card, StatTile, Loading, ErrorBanner, HealthBadge } from '../components/ui';
+import { Card, StatTile, HealthBadge } from '../components/ui';
 import { formatBytes, formatCount, formatDuration, timeAgo } from '../lib/format';
 import { useNow } from '../hooks/useNow';
 
@@ -75,6 +75,7 @@ export function RouteHealthPage() {
       <div className="grid grid-4">
         <StatTile
           label="Stalled Routes"
+          load={raw}
           value={String(stalled.length)}
           accent={stalled.length > 0 ? 'var(--critical)' : 'var(--good)'}
           foot={<span>silent ≥ {formatDuration(stallSeconds)}</span>}
@@ -83,6 +84,7 @@ export function RouteHealthPage() {
         />
         <StatTile
           label="Active Routes"
+          load={raw}
           value={String(active.length)}
           accent="var(--good)"
           active={filter === 'active'}
@@ -90,6 +92,7 @@ export function RouteHealthPage() {
         />
         <StatTile
           label="Reporting Routes"
+          load={raw}
           value={String(routes.length)}
           accent="var(--accent)"
           active={filter === 'all'}
@@ -97,6 +100,7 @@ export function RouteHealthPage() {
         />
         <StatTile
           label="Volume In"
+          load={raw}
           value={formatBytes(totalBytes)}
           accent="var(--series-in)"
           foot={<span>{lookbackLabel}</span>}
@@ -113,6 +117,7 @@ export function RouteHealthPage() {
 
       <Card
         title="Route Health"
+        load={raw}
         right={
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <label className="muted" style={{ fontSize: 12.5, display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -151,12 +156,7 @@ export function RouteHealthPage() {
           </div>
         }
       >
-        {raw.loading && !raw.data ? (
-          <Loading />
-        ) : raw.error ? (
-          <ErrorBanner message={raw.error} />
-        ) : (
-          <div className="table-wrap">
+        <div className="table-wrap">
             <table className="data">
               <thead>
                 <tr>
@@ -215,8 +215,7 @@ export function RouteHealthPage() {
                 )}
               </tbody>
             </table>
-          </div>
-        )}
+        </div>
       </Card>
     </>
   );
